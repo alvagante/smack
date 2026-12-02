@@ -73,9 +73,10 @@ import Testing
     #expect(model.results["/a"] == nil, "the least recently loaded project is dropped first")
 }
 
-@MainActor private func snapshot(_ view: some View, width: CGFloat, name: String) throws -> CGSize {
+@MainActor private func snapshot(_ view: some View, width: CGFloat, name: String, scheme: ColorScheme = .light) throws -> CGSize {
     let host = NSHostingView(rootView: AnyView(view.padding().frame(width: width).background(Color(nsColor: .windowBackgroundColor))
-        .environment(\.colorScheme, .light)))
+        .environment(\.colorScheme, scheme)))
+    host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
     host.frame = NSRect(x: 0, y: 0, width: width, height: max(200, host.fittingSize.height))
     host.layoutSubtreeIfNeeded()
     let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
@@ -84,6 +85,42 @@ import Testing
         try png.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("smack-\(name)-\(Int(width)).png"))
     }
     return host.fittingSize
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_UI_PREVIEWS"] != nil))
+@MainActor func projectActivityRendersAtCompactAndRegularWidths() throws {
+    let now = Date(timeIntervalSince1970: 1_794_182_400)
+    let calendar = Calendar.current
+    let dates = (0..<7).map { calendar.date(byAdding: .day, value: -$0, to: now)! }
+    let commits = dates.enumerated().flatMap { index, date in
+        (0..<(index % 3)).map {
+            ProjectCommit(id: "abc0\(index)\($0)", author: "Ada", date: date, subject: "Improve project activity coverage", references: "")
+        }
+    }
+    let sessions = [PastTranscript(source: .file(path: "/project/sample.jsonl", format: .codex),
+                                   title: "Verify daily totals", started: now.addingTimeInterval(-500), updated: now)]
+    let documents = [DocumentRecord(path: "/project/Design notes.md", kind: "Text", modified: now.addingTimeInterval(-100))]
+    let layouts: [(CGFloat, ColorScheme, ProjectActivityReport.Grouping, ProjectActivityReport.Range)] = [
+        (360, .light, .day, .week), (480, .light, .day, .month), (700, .dark, .week, .month)
+    ]
+    for (width, scheme, grouping, range) in layouts {
+        let report = ProjectActivityReport(now: now, range: range, commits: commits, commitsLimited: false,
+                                           sessions: sessions, transcriptsEnabled: true, documents: documents)
+        let view = VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
+            DetailContentTitle(title: "Activity", systemImage: ProjectSection.activity.systemImage, color: AppRoute.projects.tint,
+                               caption: "Project history in local time.") {
+                Button("Export CSV…") {}.buttonStyle(.bordered).fixedSize()
+                RefreshButton {}
+            }
+            ProjectActivityFilters(report: report, range: .constant(range), grouping: .constant(grouping), agentID: .constant(nil))
+            ProjectActivityReportContent(report: report, grouping: grouping, gitMessage: nil,
+                                         openCommit: { _ in }, openSession: { _ in })
+        }
+        let size = try snapshot(ScrollView { view }.frame(height: 760), width: width, name: "project-activity", scheme: scheme)
+        #expect(size.width <= width)
+        let chart = try snapshot(ProjectActivityPatternsView(report: report), width: width, name: "project-activity-patterns", scheme: scheme)
+        #expect(chart.width <= width)
+    }
 }
 
 @Test @MainActor func projectOverviewRendersEveryStateAtPanelWidths() throws {

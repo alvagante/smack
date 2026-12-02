@@ -133,3 +133,27 @@ private func makeFixture(_ statements: [String]) throws -> String {
         }
     }
 }
+
+@Test func batteryHourlyScreenOnBucketsByLocalHourOfDay() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    func date(_ day: Int, _ hour: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: 30))!
+    }
+    let samples = [
+        BatteryHistory.ScreenOnHour(date: date(1, 8), seconds: 120),
+        BatteryHistory.ScreenOnHour(date: date(2, 8), seconds: 240),
+        BatteryHistory.ScreenOnHour(date: date(2, 14), seconds: 60),
+    ]
+    let buckets = BatteryAnalysis.hourlyScreenOn(samples, calendar: calendar)
+    #expect(buckets.count == 24)
+    #expect(buckets[8].seconds == 360)
+    #expect(buckets[14].seconds == 60)
+    #expect(buckets.filter { $0.hour != 8 && $0.hour != 14 }.allSatisfy { $0.seconds == 0 })
+}
+
+@Test func batteryHourlyScreenOnHandlesNoSamples() {
+    let buckets = BatteryAnalysis.hourlyScreenOn([])
+    #expect(buckets.count == 24)
+    #expect(buckets.allSatisfy { $0.seconds == 0 })
+}

@@ -29,6 +29,11 @@ final class BatteryHistoryModel: ObservableObject {
     }
 }
 
+private enum ScreenMode: String, CaseIterable, Identifiable {
+    case day = "Per day", hour = "By hour"
+    var id: String { rawValue }
+}
+
 /// Battery page: live state from IOKit plus weeks of history read from macOS's PowerLog. Smack records none of it.
 struct BatteryView: View {
     @ObservedObject var store: MonitorStore
@@ -124,6 +129,7 @@ struct BatteryHistoryContent: View {
     let history: BatteryHistory
     let range: BatteryRange
     let now: Date
+    @State private var screenMode: ScreenMode = .day
 
     var body: some View {
         let levels = (history.levels ?? []).filter { $0.date >= now.addingTimeInterval(-range.interval) }
@@ -138,7 +144,7 @@ struct BatteryHistoryContent: View {
                 highChargeCard(days)
                 drainCard(days)
                 sessionsCard(sessions)
-                screenCard(days)
+                screenCard(days, screenOn: history.screenOn ?? [])
                 healthCard
                 telemetryCard
             }
@@ -257,20 +263,54 @@ struct BatteryHistoryContent: View {
         }
     }
 
-    private func screenCard(_ days: [BatteryAnalysis.Day]) -> some View {
+    private func screenCard(_ days: [BatteryAnalysis.Day], screenOn: [BatteryHistory.ScreenOnHour]) -> some View {
         let shown = days.filter { $0.screenOn > 0 }
         let total = shown.reduce(0) { $0 + $1.screenOn }
+        let start = Calendar.current.date(byAdding: .second, value: -Int(range.interval), to: now) ?? now.addingTimeInterval(-range.interval)
+        let hourlySamples = screenOn.filter { $0.date >= start }
+        let hourBuckets = BatteryAnalysis.hourlyScreenOn(hourlySamples)
+        let hourlyTotal = hourlySamples.reduce(0) { $0 + $1.seconds }
+        let activeHours = hourBuckets.count { $0.seconds > 0 }
         return MetricCard(title: "Screen on", systemImage: "display", color: .blue) {
-            if history.screenOn == nil { unavailable("Screen time could not be read.") } else if shown.isEmpty {
-                unavailable("No screen time recorded for these days.")
-            } else {
-                Chart(shown) { day in
-                    BarMark(x: .value("Day", day.date, unit: .day), y: .value("Hours", day.screenOn / 3600)).foregroundStyle(.blue.gradient)
+            VStack(alignment: .leading, spacing: 8) {
+                Picker("Screen-on display", selection: $screenMode) {
+                    ForEach(ScreenMode.allCases) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                if history.screenOn == nil {
+                    unavailable("Screen time could not be read.")
+                } else if screenMode == .day {
+                    if shown.isEmpty {
+                        unavailable("No screen time recorded for these days.")
+                    } else {
+                        Chart(shown) { day in
+                            BarMark(x: .value("Day", day.date, unit: .day), y: .value("Hours", day.screenOn / 3600)).foregroundStyle(.blue.gradient)
+                        }
+                        .chartYAxisLabel("hours")
+                        .frame(height: 130)
+                        Text("Average \(Formatting.duration(total / Double(shown.count))) a day, \(Formatting.duration(total)) in total.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if hourlySamples.isEmpty {
+                    unavailable("No screen time recorded for this range.")
+                } else {
+                    Chart(hourBuckets, id: \.id) { bucket in
+                        BarMark(x: .value("Hour", bucket.hour), y: .value("Minutes", bucket.seconds / 60))
+                            .foregroundStyle(.blue.gradient).cornerRadius(2)
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: [0, 6, 12, 18, 23]) { value in
+                            AxisTick()
+                            AxisValueLabel {
+                                if let hour = value.as(Int.self) { Text(String(format: "%02d:00", hour)) }
+                            }
+                        }
+                    }
+                    .chartYAxisLabel("minutes")
+                    .frame(height: 130)
+                    .accessibilityLabel("Screen-on minutes by local hour of day")
+                    Text("Total \(Formatting.duration(hourlyTotal)) in this range across \(activeHours) hours. Screen time measures the display; per-app Screen Time needs other sources.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                .chartYAxisLabel("hours")
-                .frame(height: 130)
-                Text("Average \(Formatting.duration(total / Double(shown.count))) a day, \(Formatting.duration(total)) in total.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }

@@ -15,22 +15,38 @@ struct ProjectHistory: Sendable {
     var messages: [String] = []
 }
 
+struct ProjectRecentCommits: Sendable {
+    static let limit = 100
+    let commits: [ProjectCommit]?
+    let message: String?
+    let outputTruncated: Bool
+    var limited: Bool { outputTruncated || commits?.count == Self.limit }
+}
+
 /// Separate from overview inspection: no history commands run until its section is opened.
 struct ProjectHistoryInspector: Sendable {
     var run: ProjectGitInspector.Runner = ProjectGitInspector().run
 
+    func recentCommits(root: String) async -> ProjectRecentCommits {
+        let log = await run(root, ["log", "-\(ProjectRecentCommits.limit)", "--date-order", "--format=%H%x00%an%x00%ct%x00%s%x00%D"])
+        if let message = Self.failure(log) {
+            return ProjectRecentCommits(commits: nil, message: message, outputTruncated: log.truncated)
+        }
+        let output = log.truncated ? log.output.lastIndex(of: "\n").map { log.output[...$0] } ?? "" : log.output[...]
+        let commits = output.split(separator: "\n").compactMap { line -> ProjectCommit? in
+            let fields = line.split(separator: "\0", omittingEmptySubsequences: false)
+            guard fields.count == 5, let seconds = Double(fields[2]), seconds.isFinite else { return nil }
+            return ProjectCommit(id: String(fields[0]), author: String(fields[1]),
+                date: Date(timeIntervalSince1970: seconds), subject: String(fields[3]), references: String(fields[4]))
+        }
+        return ProjectRecentCommits(commits: commits, message: nil, outputTruncated: log.truncated)
+    }
+
     func history(root: String) async -> ProjectHistory {
         var history = ProjectHistory()
-        let log = await run(root, ["log", "-100", "--date-order", "--format=%H%x00%an%x00%ct%x00%s%x00%D"])
-        if let message = Self.failure(log) { history.messages.append(message) }
-        else {
-            history.commits = log.output.split(whereSeparator: \.isNewline).compactMap { line in
-                let fields = line.split(separator: "\0", omittingEmptySubsequences: false)
-                guard fields.count == 5, let seconds = Double(fields[2]) else { return nil }
-                return ProjectCommit(id: String(fields[0]), author: String(fields[1]),
-                    date: Date(timeIntervalSince1970: seconds), subject: String(fields[3]), references: String(fields[4]))
-            }
-        }
+        let recent = await recentCommits(root: root)
+        history.commits = recent.commits ?? []
+        if let message = recent.message { history.messages.append(message) }
         guard !Task.isCancelled else { return history }
         let refs = await run(root, ["for-each-ref", "--count=200", "--sort=-committerdate",
                                     "--format=%(refname:short) %(objectname:short) %(subject)"])
@@ -40,7 +56,7 @@ struct ProjectHistoryInspector: Sendable {
         let remotes = await run(root, ["remote", "-v"])
         if let message = Self.failure(remotes) { history.messages.append(message) }
         else { history.remotes = remotes.output }
-        if log.truncated || refs.truncated || remotes.truncated {
+        if recent.outputTruncated || refs.truncated || remotes.truncated {
             history.messages.append("Git output limited to 2 MB per command; results may be incomplete.")
         }
         return history

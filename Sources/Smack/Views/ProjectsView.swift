@@ -595,6 +595,7 @@ struct ProjectsView: View {
 
 enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
     case overview = "Overview"
+    case activity = "Activity"
     case files = "Files"
     case history = "Git history"
     case devServers = "Dev servers"
@@ -613,6 +614,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
     var systemImage: String {
         switch self {
         case .overview: "folder"
+        case .activity: "chart.bar.xaxis"
         case .files: "doc.text"
         case .history: "clock.arrow.circlepath"
         case .devServers: "server.rack"
@@ -624,7 +626,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
 
     var color: Color {
         switch self {
-        case .overview, .files, .history: AppRoute.projects.tint
+        case .overview, .activity, .files, .history: AppRoute.projects.tint
         case .devServers: AppRoute.devServers.tint
         case .docker: AppRoute.docker.tint
         case .agents: AppRoute.agents.tint
@@ -644,6 +646,8 @@ struct ProjectDetailView: View {
     @ObservedObject private var settings: SettingsStore
     @ObservedObject private var savedTranscripts: ProjectTranscriptHistory
     @State private var section: ProjectSection = .overview
+    @State private var activityCommit: String?
+    @State private var activitySession: String?
 
     init(store: MonitorStore, root: String) {
         self.store = store
@@ -672,7 +676,7 @@ struct ProjectDetailView: View {
 
     private func count(_ section: ProjectSection) -> Int? {
         switch section {
-        case .overview, .files, .history: nil
+        case .overview, .activity, .files, .history: nil
         case .devServers: servers.count
         case .docker: containers.count
         case .agents: sessions.count + (settings.settings.devTools.readSessionTranscripts ? savedTranscripts.results[root]?.items.count ?? 0 : 0)
@@ -697,7 +701,15 @@ struct ProjectDetailView: View {
         .task(id: "\(root)-\(projects.snapshot?.timestamp.timeIntervalSince1970 ?? 0)") {
             if project != nil { await projects.inspect(root) }
         }
-        .onChange(of: root) { section = store.takeProjectSection() ?? .overview }
+        .onChange(of: root) {
+            activityCommit = nil
+            activitySession = nil
+            section = store.takeProjectSection() ?? .overview
+        }
+        .onChange(of: section) { previous, _ in
+            if previous == .history { activityCommit = nil }
+            if previous == .agents { activitySession = nil }
+        }
         .onAppear {
             if let requested = store.takeProjectSection() { section = requested }
             if store.networkPorts == nil { store.loadNetworkPorts() }
@@ -759,10 +771,18 @@ struct ProjectDetailView: View {
                                                                 environments: snapshot.environments)
                                 },
                                 servers: servers, containers: containers, sessions: sessions, size: projects.sizes[root]) { section = $0 }
+        case .activity:
+            ProjectActivityView(root: root, saved: savedTranscripts, documents: store.documentsModel, visibility: store.panelVisibility,
+                                transcriptsEnabled: settings.settings.devTools.readSessionTranscripts,
+                                maxAge: store.environment.agentsModel.cache.slowInventory,
+                                openCommit: { activityCommit = $0; section = .history },
+                                openSession: { activitySession = $0; section = .agents },
+                                openDocument: { store.route = .document($0) })
+                .id(root)
         case .files:
             ProjectFilesView(root: root).id(root)
         case .history:
-            ProjectHistoryView(root: root).id(root)
+            ProjectHistoryView(root: root, initialCommit: activityCommit).id(root)
         case .devServers:
             ProjectRelatedSection(title: "Dev servers", systemImage: "server.rack", color: AppRoute.devServers.tint,
                                   caption: "Listening processes whose working directory belongs to this repository.",
@@ -779,7 +799,8 @@ struct ProjectDetailView: View {
                 Button("Open AI agents") { store.route = .agents }.buttonStyle(.bordered).controlSize(.small)
             }
             ProjectAgentSessionsView(live: live, saved: store.environment.agentsModel.projectTranscripts, store: store, root: root,
-                                     sessions: sessions, maxAge: store.environment.agentsModel.cache.slowInventory)
+                                     sessions: sessions, maxAge: store.environment.agentsModel.cache.slowInventory,
+                                     initialSession: activitySession)
                     .id(root)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
