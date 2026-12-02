@@ -12,6 +12,12 @@ extension AgentDefinition {
             AgentLocation(path: ".gemini/config/hooks.json", category: .hooks, homeRelative: true),
             AgentLocation(path: "brain", category: .memory),
             AgentLocation(path: "conversations", category: .sessions),
+            AgentLocation(path: ".gemini/AGENTS.md", category: .instructions, homeRelative: true),
+            AgentLocation(path: ".gemini/GEMINI.md", category: .instructions, homeRelative: true),
+            AgentLocation(path: ".gemini/config/rules", category: .instructions, homeRelative: true),
+            AgentLocation(path: "skills", category: .skills),
+            AgentLocation(path: ".gemini/skills", category: .skills, homeRelative: true),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "claude", name: "Claude Code", roots: [".claude"], commands: ["claude"], locations: [
             AgentLocation(path: "settings.local.json", category: .configuration),
@@ -45,6 +51,9 @@ extension AgentDefinition {
             AgentLocation(path: ".config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json", category: .mcp, homeRelative: true),
             AgentLocation(path: "Documents/Cline/Rules", category: .instructions, homeRelative: true),
             AgentLocation(path: "Documents/Cline/Workflows", category: .extensions, homeRelative: true),
+            AgentLocation(path: ".agents/AGENTS.md", category: .instructions, homeRelative: true),
+            AgentLocation(path: "workflows", category: .extensions),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "codex", name: "Codex", roots: [".codex"], commands: ["codex"], locations: [
             AgentLocation(path: "AGENTS.md", category: .configuration),
@@ -95,6 +104,8 @@ extension AgentDefinition {
             AgentLocation(path: "skills/", category: .skills),
             AgentLocation(path: "hooks/", category: .hooks),
             AgentLocation(path: "session-state", category: .sessions),
+            AgentLocation(path: ".claude/skills", category: .skills, homeRelative: true),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "cursor", name: "Cursor", roots: [".cursor", "Library/Application Support/Cursor/User", ".config/Cursor/User"], commands: ["cursor"], locations: [
             AgentLocation(path: "mcp.json", category: .configuration),
@@ -110,6 +121,8 @@ extension AgentDefinition {
             AgentLocation(path: "commands", category: .extensions),
             AgentLocation(path: "rules", category: .instructions),
             AgentLocation(path: "skills-cursor", category: .skills),
+            AgentLocation(path: ".claude/skills", category: .skills, homeRelative: true),
+            AgentLocation(path: ".codex/skills", category: .skills, homeRelative: true),
             AgentLocation(path: "projects", category: .sessions),
             AgentLocation(path: "Library/Application Support/Cursor/logs", category: .logs, homeRelative: true),
         ]),
@@ -126,6 +139,8 @@ extension AgentDefinition {
             AgentLocation(path: "agents", category: .extensions),
             AgentLocation(path: "memory", category: .memory),
             AgentLocation(path: "sessions", category: .memory),
+            AgentLocation(path: "AGENTS.md", category: .instructions),
+            AgentLocation(path: ".claude/CLAUDE.md", category: .instructions, homeRelative: true),
         ]),
         AgentDefinition(id: "dsh", name: "DeepSeek Harness", roots: [".dsh"], commands: ["dsh"], locations: [
             AgentLocation(path: "settings.yaml", category: .configuration),
@@ -146,6 +161,7 @@ extension AgentDefinition {
             AgentLocation(path: "GEMINI.md", category: .instructions),
             AgentLocation(path: "memory.md", category: .memory),
             AgentLocation(path: "tmp", category: .sessions),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "goose", name: "Goose", roots: [".config/goose", ".local/share/goose"], commands: ["goose"], locations: [
             AgentLocation(path: "config.yaml", category: .configuration),
@@ -157,6 +173,10 @@ extension AgentDefinition {
             AgentLocation(path: ".local/state/goose/logs", category: .logs, homeRelative: true),
             AgentLocation(path: "Library/Application Support/Goose/logs", category: .logs, homeRelative: true),
             AgentLocation(path: ".local/share/goose/sessions", category: .sessions, homeRelative: true),
+            AgentLocation(path: ".goosehints", category: .instructions),
+            AgentLocation(path: ".agents/agents", category: .extensions, homeRelative: true),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
+            AgentLocation(path: ".claude/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "grok", name: "Grok", roots: [".grok"], commands: ["grok"], locations: [
             AgentLocation(path: "config.toml", category: .configuration),
@@ -165,6 +185,9 @@ extension AgentDefinition {
             AgentLocation(path: "trusted_folders.toml", category: .configuration),
             AgentLocation(path: "memory", category: .memory),
             AgentLocation(path: "sessions", category: .sessions),
+            AgentLocation(path: "skills", category: .skills),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
+            AgentLocation(path: ".agents/commands", category: .extensions, homeRelative: true),
         ]),
         AgentDefinition(id: "kimi", name: "Kimi Code", roots: [".kimi-code"], commands: ["kimi"], locations: [
             AgentLocation(path: "mcp.json", category: .configuration),
@@ -178,6 +201,7 @@ extension AgentDefinition {
             AgentLocation(path: "plans", category: .memory),
             AgentLocation(path: "logs", category: .logs),
             AgentLocation(path: "user-history", category: .memory),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
             AgentLocation(path: "sessions", category: .sessions),
         ]),
         AgentDefinition(id: "kiro", name: "Kiro", roots: [".kiro"], commands: ["kiro"], locations: [
@@ -228,6 +252,13 @@ extension AgentDefinition {
             AgentLocation(path: "hooks", category: .hooks),
             AgentLocation(path: "logs", category: .logs),
             AgentLocation(path: "profiles", category: .extensions),
+            AgentLocation(path: "workspace/AGENTS.md", category: .instructions),
+            AgentLocation(path: "workspace/SOUL.md", category: .instructions),
+            AgentLocation(path: "workspace/TOOLS.md", category: .instructions),
+            AgentLocation(path: "workspace/IDENTITY.md", category: .instructions),
+            AgentLocation(path: "workspace/USER.md", category: .instructions),
+            AgentLocation(path: "workspace/MEMORY.md", category: .instructions),
+            AgentLocation(path: "workspace/skills", category: .skills),
         ]),
         AgentDefinition(id: "opencode", name: "OpenCode", roots: [".config/opencode", ".opencode"], commands: ["opencode"], locations: [
             AgentLocation(path: "opencode.json", category: .configuration),
@@ -248,6 +279,9 @@ extension AgentDefinition {
             AgentLocation(path: "plugins", category: .extensions),
             AgentLocation(path: ".local/share/opencode/log", category: .logs, homeRelative: true),
             AgentLocation(path: ".local/share/opencode", category: .sessions, homeRelative: true),
+            AgentLocation(path: ".claude/CLAUDE.md", category: .instructions, homeRelative: true),
+            AgentLocation(path: ".claude/skills", category: .skills, homeRelative: true),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "pi", name: "Pi", roots: [".pi/agent", ".pi"], commands: ["pi"], locations: [
             AgentLocation(path: "settings.json", category: .configuration),
@@ -264,6 +298,9 @@ extension AgentDefinition {
             AgentLocation(path: "skills", category: .skills),
             AgentLocation(path: "prompts", category: .extensions),
             AgentLocation(path: "sessions", category: .sessions),
+            AgentLocation(path: "AGENTS.override.md", category: .instructions),
+            AgentLocation(path: "CLAUDE.md", category: .instructions),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "windsurf", name: "Windsurf", roots: [".codeium/windsurf", ".windsurf", "Library/Application Support/Windsurf/User", ".config/Windsurf/User"], commands: ["windsurf"], locations: [
             AgentLocation(path: "mcp_config.json", category: .configuration),
@@ -279,6 +316,8 @@ extension AgentDefinition {
             AgentLocation(path: "memories", category: .memory),
             AgentLocation(path: "Library/Application Support/Windsurf/logs", category: .logs, homeRelative: true),
             AgentLocation(path: ".config/Windsurf/logs", category: .logs, homeRelative: true),
+            AgentLocation(path: "memories/global_rules.md", category: .instructions),
+            AgentLocation(path: ".agents/skills", category: .skills, homeRelative: true),
         ]),
         AgentDefinition(id: "zed", name: "Zed", roots: [".config/zed", "Library/Application Support/Zed"], commands: ["zed"], locations: [
             AgentLocation(path: "settings.json", category: .configuration),
@@ -291,6 +330,7 @@ extension AgentDefinition {
             AgentLocation(path: "Library/Logs/Zed", category: .logs, homeRelative: true),
             AgentLocation(path: ".local/share/zed/logs", category: .logs, homeRelative: true),
             AgentLocation(path: "threads", category: .sessions),
+            AgentLocation(path: "AGENTS.md", category: .instructions),
         ]),
     ]
 }

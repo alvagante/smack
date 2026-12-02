@@ -601,6 +601,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
     case devServers = "Dev servers"
     case docker = "Docker"
     case agents = "Agent sessions"
+    case agentContext = "Agents context"
     case runtimes = "Runtimes"
 
     var id: Self { self }
@@ -620,6 +621,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
         case .devServers: "server.rack"
         case .docker: "shippingbox"
         case .agents: "sparkles"
+        case .agentContext: "doc.text.magnifyingglass"
         case .runtimes: "cube"
         }
     }
@@ -629,7 +631,7 @@ enum ProjectSection: String, CaseIterable, Identifiable, Hashable {
         case .overview, .activity, .files, .history: AppRoute.projects.tint
         case .devServers: AppRoute.devServers.tint
         case .docker: AppRoute.docker.tint
-        case .agents: AppRoute.agents.tint
+        case .agents, .agentContext: AppRoute.agents.tint
         case .runtimes: AppRoute.devEnvironments.tint
         }
     }
@@ -680,6 +682,7 @@ struct ProjectDetailView: View {
         case .devServers: servers.count
         case .docker: containers.count
         case .agents: sessions.count + (settings.settings.devTools.readSessionTranscripts ? savedTranscripts.results[root]?.items.count ?? 0 : 0)
+        case .agentContext: nil
         case .runtimes: project.map { ProjectSection.runtimesCount(project: $0, manifests: projects.manifests[root], links: links) }
         }
     }
@@ -806,6 +809,8 @@ struct ProjectDetailView: View {
                     .background(.background.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+        case .agentContext:
+            ProjectAgentContextView(model: store.environment.agentsModel, root: root).id(root)
         case .runtimes:
             ProjectRuntimesSection(environments: environments, project: project, links: links,
                                    discoveryOn: settings.settings.shows(.devEnvironments), manifests: projects.manifests[root]) {
