@@ -15,6 +15,13 @@ struct BatteryHistory: Sendable, Equatable {
         let seconds: Double
     }
 
+    /// One local hour of day's recorded screen-on time.
+    struct ScreenOnHourBucket: Sendable, Equatable, Identifiable {
+        let hour: Int
+        let seconds: Double
+        var id: Int { hour }
+    }
+
     /// One daily battery gauge report.
     struct Daily: Sendable, Equatable {
         let date: Date
@@ -182,6 +189,18 @@ enum BatteryAnalysis {
         }
         close(at: previous)
         return sessions
+    }
+
+    /// Screen-on samples grouped by local hour of day (0-23), always in hour order.
+    static func hourlyScreenOn(_ screenOn: [BatteryHistory.ScreenOnHour], calendar: Calendar = .current) -> [BatteryHistory.ScreenOnHourBucket] {
+        var totals = [Int: Double]()
+        for sample in screenOn {
+            let hour = calendar.component(.hour, from: sample.date)
+            totals[hour, default: 0] += sample.seconds
+        }
+        return (0..<24).map { hour in
+            BatteryHistory.ScreenOnHourBucket(hour: hour, seconds: totals[hour] ?? 0)
+        }
     }
 
     /// Per-day totals, attributing each interval between samples to the day it starts in.

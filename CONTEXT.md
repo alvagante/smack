@@ -331,6 +331,9 @@ _Avoid_: Workspace folder, source root
 A Git repository discovered under a Project Folder, shown with its branch and commit and opened as a Detail Page with git status, on-demand file browsing and local commit history plus its related dev servers, Docker Compose containers, Agent Sessions and Project Runtimes.
 _Avoid_: Repo (in the interface), workspace
 
+**Project Activity**:
+A report of commits reachable from the Project's current HEAD, starts and session coverage of Saved Sessions, and modified files from the Documents cache. It groups records by local day or week, shows activity patterns by hour and weekday, and exports the filtered counts, coverage and source coverage as CSV or Markdown. Session coverage is the wall-clock union of Saved Session spans intersected with the selected range, overlaps counted once; per-day values split the union at day boundaries.
+
 **Project Runtime**:
 A runtime a Project declares at its root, read during discovery: a version pin (`.tool-versions`, `.nvmrc`, `.python-version`, `mise.toml`, `rust-toolchain`, `.envrc`) or a local virtual environment folder.
 _Avoid_: Development Environment (a discovered executable), toolchain

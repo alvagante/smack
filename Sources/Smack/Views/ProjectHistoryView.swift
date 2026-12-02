@@ -16,14 +16,21 @@ enum ProjectHistoryMode: String, CaseIterable, Identifiable {
 
 struct ProjectHistoryView: View {
     let root: String
-    @State var mode = ProjectHistoryMode.insights
-    var inspector = ProjectHistoryInspector()
+    var inspector: ProjectHistoryInspector
+    @State private var mode: ProjectHistoryMode
     @State private var history: ProjectHistory?
     @State private var selected: String?
     @State private var detail: String?
     @State private var refresh = 0
     @State private var refreshedHistory: Int?
     @AppStorage(FileContentsScrollView<EmptyView>.wrapKey) private var wrap = false
+
+    init(root: String, initialCommit: String? = nil, inspector: ProjectHistoryInspector = ProjectHistoryInspector()) {
+        self.root = root
+        self.inspector = inspector
+        _mode = State(initialValue: initialCommit == nil ? .insights : .commits)
+        _selected = State(initialValue: initialCommit)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {

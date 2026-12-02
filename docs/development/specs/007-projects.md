@@ -14,7 +14,7 @@ and Agent Sessions into one page.
 In:
 
 - A **Projects** Summary Tile and sidebar Page listing Git repositories under the user's Project Folders.
-- A Project Detail Page with seven sections: Overview, Files, Git history, Dev servers, Docker, Agent sessions, Runtimes.
+- A Project Detail Page with eight sections: Overview, Activity, Files, Git history, Dev servers, Docker, Agent sessions, Runtimes.
 - Project Runtimes read from root markers during discovery.
 - Cheap git state during discovery: branch, commit, worktree, kind, last modification.
 - Deep git state only for the repository whose Detail Page is open: working tree changes, ahead/behind, upstream,
@@ -119,6 +119,30 @@ while the Panel is closed.
 - Runtime markers parse every supported format and are read at the repository root only.
 - The relation index joins servers, containers, sessions and environments by path and rejects sibling prefixes.
 - A section requested from Summary is taken once by the Detail Page.
+
+## Activity report
+
+Activity defaults to seven local calendar days, including today, with 14- and 30-day ranges available. Daily and
+weekly totals count commits reachable from current HEAD, starts of Saved Sessions, and last modification
+timestamps from the current Documents cache where its scope overlaps the Project. Agent filters apply to session
+starts. The breakdown shows all observed agents in the selected date range. Activity patterns group the filtered
+records by local hour or weekday.
+
+Select a day or week to see its timeline, newest first. Events open their existing commit detail, Session Timeline,
+or Document Detail Page. Session spans use the transcript's first timestamp and last update. CSV exports the
+selected range, grouping, agent filter, and source coverage, with blank counts for unavailable or disabled sources.
+
+Each opening or explicit refresh reuses the Git history log (up to 100 commits and 2 MB, with an eight-second
+timeout) and the Project's saved-session cache (up to 40 results). A cold session-cache read can inspect up to
+40 Claude Code heads of 64 KiB and 200 Codex heads of 128 KiB, plus directory listings and one OpenCode query.
+The report filters those bounded results and up to 500 already-cached Documents records in memory.
+Changing a filter runs no commands or Spotlight searches. The report adds no timer, watcher, background probe,
+or history write. Only an explicit CSV or Markdown export writes a file.
+
+Session coverage is the union of Saved Session spans intersected with the selected range, overlaps counted once,
+per day and overall; it follows the agent filter and shows as seconds in CSV and as a duration in the view and
+Markdown export. Per-day values split the union at day boundaries. The Git query took 10 ms wall
+time in one local run on the Smack repository. The ten-minute release comparison against main is pending.
 
 ## Files and Git history
 

@@ -15,6 +15,7 @@ struct ProjectAgentSessionsView: View {
     /// Tracked sessions whose working directory belongs to the repository.
     let sessions: [AgentSession]
     let maxAge: TimeInterval
+    var initialSession: String? = nil
     @State private var selection: Selection?
 
     private var transcriptsOn: Bool { store.settingsStore.settings.devTools.readSessionTranscripts }
@@ -59,6 +60,7 @@ struct ProjectAgentSessionsView: View {
         case .saved(let id) where saved.contains { $0.id == id }: return selection
         default: break
         }
+        if let initialSession, saved.contains(where: { $0.id == initialSession }) { return .saved(initialSession) }
         if let first = list.live.first?.session ?? list.ended.first { return .live(first.id) }
         return saved.first.map { .saved($0.id) }
     }

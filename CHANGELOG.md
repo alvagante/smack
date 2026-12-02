@@ -2,6 +2,13 @@
 
 All notable changes to Smack are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- **Project Activity** shows 7, 14, or 30 days of commits, saved Agent Session starts, and cached document modifications. It includes agent filters, daily and weekly totals, hour and weekday charts, a timeline that opens source details, and filtered CSV or Markdown export, with per-day agent session coverage (union of spans intersected with the range, overlaps counted once) alongside the counts. Range and agent changes reuse the current snapshot. Release performance measurements are pending.
+- **Battery** screen-time card gains a "By hour" view showing minutes of screen-on per local hour of day, from the same PowerLog samples; the default Per day view is unchanged.
+
 ## [1.3.0] - 2026-11-26
 
 ### Added

@@ -151,6 +151,15 @@ final class DocumentsModel: ObservableObject {
 
     init(collector: DocumentsCollector = DocumentsCollector()) { self.collector = collector }
 
+    func cachedEntries(forProject root: String) -> [DocumentRecord]? {
+        guard checkedAt != nil, let cachedScope else { return nil }
+        let scope = URL(fileURLWithPath: cachedScope).standardizedFileURL.path
+        let root = URL(fileURLWithPath: root).standardizedFileURL.path
+        guard !ProjectRelation.roots(containing: root, in: [scope]).isEmpty
+            || !ProjectRelation.roots(containing: scope, in: [root]).isEmpty else { return nil }
+        return listing.entries.filter { !ProjectRelation.roots(containing: $0.path, in: [root]).isEmpty }
+    }
+
     func invalidate() { checkedAt = nil }
 
     func refresh(scope: String, days: Int, cacheInterval: TimeInterval = 0) async {
