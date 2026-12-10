@@ -899,8 +899,11 @@ Manual checks:
 ## Appendix A: event ID contract
 
 ```
-id = sha256("\(kind.rawValue)|\(subject)|\(processID ?? "-")|\(Int(timestamp.timeIntervalSince1970))|\(dedupe)")
+second = Int(timestamp.timeIntervalSince1970)
+id = String(format: "%010d", second) + "-" + hex(sha256("\(kind.rawValue)|\(subject)|\(processID ?? "-")|\(second)|\(dedupe)").prefix(16))
 ```
+
+Since 2026-12-10 the id starts with the zero-padded second, so ids sort by time and new events append to the end of the events key index. Before that, the id was the full 64-character hex digest; a random key made every insert and every prune at the row cap write a random index page. See `docs/development/measurements/history-write-amplification-20261210.md`.
 
 `dedupe` is a short stable string chosen per kind:
 

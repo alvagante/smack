@@ -358,4 +358,12 @@ extension ResourceBudgetTests {
         #expect(!browser.loading)
         #expect(!detail.loading)
     }
+
+    /// The five-minute loop checks drift on every pass but maintains history every sixth: each rollup and retention
+    /// pass rewrites the tail and head page of every process's one-minute rows, whatever the number of rows.
+    @Test func historyMaintenanceRunsEveryThirtyMinutesFromTheFirstPass() {
+        let passes = (0..<13).filter(CollectionScheduler.maintainsHistory(onPass:))
+        #expect(passes == [0, 6, 12])
+        #expect(CollectionScheduler.maintenancePassInterval * Double(CollectionScheduler.historyMaintenancePasses) == 1_800)
+    }
 }

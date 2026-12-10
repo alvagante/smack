@@ -105,6 +105,17 @@ actor CollectionScheduler {
     private var inventoryTask: Task<Void, Never>?
     private var networkPortTask: Task<Void, Never>?
     private var maintenanceTask: Task<Void, Never>?
+    /// The maintenance loop's period: scheduled drift checks run on every pass.
+    static let maintenancePassInterval: TimeInterval = 300
+    /// History maintenance runs every this many passes. One-minute process rows are keyed by process, so each rollup
+    /// and retention pass rewrites one tail and one head page per process however few rows it moves; every five
+    /// minutes that was a quarter of Smack's own disk writes. Settings changes still maintain history at once.
+    static let historyMaintenancePasses = 6
+
+    static func maintainsHistory(onPass pass: Int) -> Bool {
+        pass % historyMaintenancePasses == 0
+    }
+
     private let onSystem: @Sendable (SystemSample) -> Void
     private let onProcesses: @Sendable (ProcessSnapshot) -> Void
     private let onInventory: @Sendable (String, ProcessInventory) -> Void
@@ -263,10 +274,16 @@ actor CollectionScheduler {
         networkPortTask = Task { await runNetworkPortLoop() }
         if maintenanceTask == nil {
             maintenanceTask = Task { [weak self] in
+                var pass = 0
                 while !Task.isCancelled {
                     guard let self else { return }
-                    await self.maintainHistory()
-                    try? await Task.sleep(for: .seconds(300))
+                    if Self.maintainsHistory(onPass: pass) {
+                        await self.maintainHistory()
+                    } else {
+                        await self.checkScheduledDrift()
+                    }
+                    pass += 1
+                    try? await Task.sleep(for: .seconds(Self.maintenancePassInterval))
                 }
             }
         }

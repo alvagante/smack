@@ -188,11 +188,15 @@ extension HistoryRepository {
     /// one-minute rows, delete the oldest process history, and only then the oldest system history, which is tiny.
     /// Prunes to 85% of the limit so the next maintenance pass does not immediately run again. New rows reuse the
     /// freed pages, so the file is rewritten only when it outgrows the limit by `compactionSlack`.
-    func enforceStorageLimit(bytes limit: Int, now: Date = Date(), batchRows: Int = 10_000) throws {
+    /// Each pass deletes the share of rows that the used bytes exceed the target by. One-minute rows are keyed by
+    /// process, so every pass rewrites each process's oldest page: many small passes wrote over a gigabyte a prune.
+    /// `batchRows` is the least a pass deletes. Returns the number of passes.
+    @discardableResult
+    func enforceStorageLimit(bytes limit: Int, now: Date = Date(), batchRows: Int = 10_000) throws -> Int {
         let fileLimit = limit + Int(Double(limit) * Self.compactionSlack)
         guard try usedStorageBytes() > limit else {
             if try databaseSize() > fileLimit { try compactFile() }
-            return
+            return 0
         }
         let target = limit / 100 * 85
         let compactionCutoff = now.addingTimeInterval(-3_600)
@@ -200,15 +204,23 @@ extension HistoryRepository {
             try downsampleProcessSamples(olderThan: compactionCutoff)
             try execute("DELETE FROM process_samples WHERE timestamp < \(compactionCutoff.timeIntervalSince1970)")
         }
+        var passes = 0
         for tables in [["process_samples", "process_minutes"], ["events"], ["system_samples", "system_minutes"]] {
-            while try usedStorageBytes() > target, let cutoff = try oldestPruneCutoff(in: tables, batchRows: batchRows) {
+            while true {
+                let used = try usedStorageBytes()
+                guard used > target else { break }
+                let rows = try tables.reduce(0) { try $0 + integerQuery("SELECT COUNT(*) FROM \($1)") }
+                let share = Int(Double(rows) * Double(used - target) / Double(used))
+                guard let cutoff = try oldestPruneCutoff(in: tables, batchRows: max(batchRows, share)) else { break }
                 try transaction {
                     for table in tables { try execute("DELETE FROM \(table) WHERE timestamp <= \(cutoff)") }
                     try removeProcessesWithoutSamples()
                 }
+                passes += 1
             }
         }
         if try databaseSize() > fileLimit { try compactFile() }
+        return passes
     }
 
     /// Bytes held by live pages; unlike the file size it drops as soon as rows are deleted.
