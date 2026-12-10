@@ -104,6 +104,19 @@ struct ProjectAgentContextSpecTests {
         #expect(context.files.first { $0.url.lastPathComponent == "ts.instructions.md" }?.inclusionNote == "Applies only to files matching **/*.ts")
     }
 
+    @Test func copilotAndCursorReadTheCompatibilityFoldersOfOtherAgents() throws {
+        let fx = Fixture(); defer { fx.remove() }
+        try fx.project("Rule", ".claude/rules/style.md")
+        try fx.project("name: helper", ".claude/agents/helper.md"); try fx.project("name: coder", ".codex/agents/coder.md")
+        let copilot = try fx.inspect("copilot")
+        #expect(fx.loaded(copilot).contains("project/.claude/rules/style.md"))
+        #expect(copilot.files.contains { fx.name($0.url) == "project/.claude/agents/helper.md" })
+
+        let cursor = try fx.inspect("cursor")
+        #expect(cursor.files.contains { fx.name($0.url) == "project/.codex/agents/coder.md" })
+        #expect(!cursor.files.contains { fx.name($0.url) == "project/.claude/rules/style.md" })
+    }
+
     @Test func kiroSteeringFollowsItsInclusionMode() throws {
         let fx = Fixture(); defer { fx.remove() }
         try fx.project("Product", ".kiro/steering/product.md")

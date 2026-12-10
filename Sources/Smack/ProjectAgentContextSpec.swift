@@ -86,6 +86,7 @@ struct ProjectAgentContextSpec: Sendable {
                 project("AGENTS.md"), project("CLAUDE.md"), project(".cursor/rules", activation: .cursor),
                 user(".cursor/commands", .extensions), project(".cursor/commands", .extensions),
                 user(".cursor/agents", .extensions), project(".cursor/agents", .extensions),
+                project(".codex/agents", .extensions),
             ] + skills(user: [".cursor/skills", ".claude/skills", ".codex/skills"],
                        project: [".cursor/skills", ".agents/skills", ".claude/skills", ".codex/skills"]),
             note: "Only rules with alwaysApply: true are part of the startup context.")
@@ -95,8 +96,10 @@ struct ProjectAgentContextSpec: Sendable {
                 project(".github/copilot-instructions.md"), project("AGENTS.md"), project("CLAUDE.md"),
                 project(".claude/CLAUDE.md"), project("GEMINI.md"),
                 project(".github/instructions", activation: .applyTo),
+                project(".claude/rules"),
                 user(".copilot/instructions", activation: .applyTo),
                 user(".copilot/agents", .extensions), project(".github/agents", .extensions),
+                project(".claude/agents", .extensions),
             ] + skills(user: [".copilot/skills", ".claude/skills", ".agents/skills"],
                        project: [".github/skills", ".claude/skills", ".agents/skills"]),
             note: "Path instructions apply only to files matching their applyTo pattern.")
