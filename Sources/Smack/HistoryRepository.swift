@@ -8,13 +8,15 @@ actor HistoryRepository {
     static let eventPruneBatch = 10_000
     /// An idle, unchanged process is still stored this often, so idle periods are never mistaken for collection gaps.
     static let processHeartbeatInterval: TimeInterval = 60
-    /// The `processes` table only carries names and a coarse last-seen time, so it is written once a minute instead
-    /// of on every sample; rewriting a row per process per second was a third of the database's write volume.
-    static let processMetadataInterval: TimeInterval = 60
+    /// The `processes` table only carries names and a coarse last-seen time that sorts the Program list. Rows of
+    /// live processes are spread over the table, so each refresh dirties a page per process: once a minute that was
+    /// still a third of Smack's own disk writes. An exiting process is written at once, with its final time.
+    static let processMetadataInterval: TimeInterval = 900
     /// How long the app keeps sample writes in one open transaction. Every commit appends the tables' tail pages to
     /// the WAL again, so one commit per interval writes far fewer bytes than one per sample. A crash loses at most
     /// this much history; reads on this connection see uncommitted rows, so charts never lag.
     static let appCommitInterval: TimeInterval = 30
+    static let walAutocheckpointPages = 4_000
     /// Share of the storage limit the file may exceed before it is compacted. Compaction rewrites the whole
     /// database, twice counting the WAL, so it runs only when free pages would otherwise stay unused for long.
     static let compactionSlack = 0.25
@@ -98,6 +100,9 @@ actor HistoryRepository {
         do {
             sqlite3_busy_timeout(database, 5_000)
             try HistorySchema.migrate(database: database, databaseURL: databaseURL)
+            // A checkpoint copies every page in the WAL to the database file. Batches rewrite the same tail pages
+            // every 30 seconds, so a longer WAL (16 MB at most, reused afterwards) copies each of them less often.
+            sqlite3_exec(database, "PRAGMA wal_autocheckpoint = \(Self.walAutocheckpointPages)", nil, nil, nil)
         } catch {
             sqlite3_close_v2(database)
             throw error
@@ -174,10 +179,16 @@ actor HistoryRepository {
                 let rowID = try insert(row, key: key)
                 state.idleRuns[sample.id] = IdleRun(key: key, stored: row, storedRowID: rowID)
             }
+            var exited: [Int64: String] = [:]
             for id in state.idleRuns.keys where !seen.contains(id) {
                 try closeIdleRun(processID: id)
+                // Nothing pending means the last metadata write already stored the final sighting.
+                if let key = state.idleRuns[id]?.key, let name = state.pendingProcessMetadata.removeValue(forKey: key) {
+                    exited[key] = name
+                }
                 state.idleRuns[id] = nil
             }
+            if let lastSeen = state.lastProcessSnapshot { try writeProcessMetadata(exited, lastSeen: lastSeen) }
             try writeProcessMetadataIfDue(at: timestamp)
             state.lastProcessSnapshot = timestamp
         }
@@ -209,19 +220,22 @@ actor HistoryRepository {
         // A backwards clock step writes immediately rather than waiting for the clock to catch up.
         guard elapsed >= Self.processMetadataInterval || elapsed < 0 else { return }
         state.lastProcessMetadataWrite = timestamp
-        guard !state.pendingProcessMetadata.isEmpty else { return }
-        let pending = state.pendingProcessMetadata
+        try writeProcessMetadata(state.pendingProcessMetadata, lastSeen: timestamp)
+        state.pendingProcessMetadata.removeAll()
+    }
+
+    func writeProcessMetadata(_ names: [Int64: String], lastSeen: TimeInterval) throws {
+        guard !names.isEmpty else { return }
         try withStatement("UPDATE processes SET name = ?, last_seen = ? WHERE key = ?") { statement in
-            for (key, name) in pending {
+            for (key, name) in names {
                 sqlite3_reset(statement)
                 sqlite3_clear_bindings(statement)
                 bind(name, at: 1, to: statement)
-                bind(timestamp, at: 2, to: statement)
+                bind(lastSeen, at: 2, to: statement)
                 sqlite3_bind_int64(statement, 3, key)
                 try step(statement)
             }
         }
-        state.pendingProcessMetadata.removeAll()
     }
 
     /// Ends an idle run before a changed row or a process exit: stores its last skipped sample and weights the rest

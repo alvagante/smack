@@ -141,7 +141,16 @@ import Testing
     #expect(a == ActivityEvent.makeID(kind: .processStarted, subject: "x", processID: "1-1", timestamp: time, dedupe: "d"))
     #expect(a != ActivityEvent.makeID(kind: .processExited, subject: "x", processID: "1-1", timestamp: time, dedupe: "d"))
     #expect(a != ActivityEvent.makeID(kind: .processStarted, subject: "x", processID: "1-1", timestamp: time.addingTimeInterval(1), dedupe: "d"))
-    #expect(a.count == 64)
+    #expect(a.count == 43)
+}
+
+@Test func eventIdentitiesSortByTimeSoInsertsAppendToTheKeyIndex() {
+    // A random key put every insert, and every prune at the row cap, on a different index page.
+    let early = ActivityEvent.makeID(kind: .processStarted, subject: "z", processID: nil, timestamp: Date(timeIntervalSince1970: 999_999_999), dedupe: "")
+    let late = ActivityEvent.makeID(kind: .processStarted, subject: "a", processID: nil, timestamp: Date(timeIntervalSince1970: 1_700_000_000), dedupe: "")
+    #expect(early.hasPrefix("0999999999-"))
+    #expect(late.hasPrefix("1700000000-"))
+    #expect(early < late)
 }
 
 @Test func detailsRoundTripAndMalformedPayloadIsEmpty() {

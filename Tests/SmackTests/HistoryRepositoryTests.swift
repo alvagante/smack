@@ -427,7 +427,7 @@ func csvExportNeutralizesProcessNameFormulas(name: String) async throws {
     #expect(rows.map(\.id) == [1, 2, 3])
 }
 
-@Test func processLastSeenIsWrittenOncePerMinuteNotPerSample() async throws {
+@Test func processLastSeenIsWrittenEveryFifteenMinutesNotEveryMinute() async throws {
     let directory = try makeTemporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let url = directory.appendingPathComponent("history.sqlite")
@@ -442,9 +442,71 @@ func csvExportNeutralizesProcessNameFormulas(name: String) async throws {
     // A rename is visible at the next metadata write, not on every sample.
     try await repository.save(processes: snapshot(20, name: "Renamed"))
     #expect(try processRow(url)?.name == "Example")
+    // Once a minute rewrote a row per live process: a third of the database's write volume.
     try await repository.save(processes: snapshot(70, name: "Renamed"))
-    #expect(try processRow(url)?.lastSeen == start.addingTimeInterval(70).timeIntervalSince1970)
+    #expect(try processRow(url)?.lastSeen == start.timeIntervalSince1970)
+    try await repository.save(processes: snapshot(900, name: "Renamed"))
+    #expect(try processRow(url)?.lastSeen == start.addingTimeInterval(900).timeIntervalSince1970)
     #expect(try processRow(url)?.name == "Renamed")
+}
+
+@Test func programLastSeenFollowsTheNewestSampleBetweenMetadataWrites() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
+    let start = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970 / 60) * 60 - 600)
+    try await repository.save(processes: makeProcessSnapshot(timestamp: start, cpu: 5, memory: 1_000))
+    try await repository.save(processes: makeProcessSnapshot(timestamp: start.addingTimeInterval(130), cpu: 6, memory: 1_000))
+    // The processes row still says `start`; a running program must not read as last seen minutes ago.
+    let programs = try await repository.programs(from: start.addingTimeInterval(-1))
+    #expect(programs.first?.lastSeen == start.addingTimeInterval(130))
+}
+
+@Test func writerLetsTheWALGrowPastOneThousandFramesBeforeCheckpointing() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appendingPathComponent("history.sqlite")
+    let repository = try HistoryRepository(databaseURL: url)
+    let details = ["payload": String(repeating: "x", count: 3_000)]
+    let base = Date(timeIntervalSince1970: 1_760_000_000)
+    for second in 0..<1_500 {
+        try await repository.save(events: [ActivityEvent.make(
+            kind: .processStarted, timestamp: base.addingTimeInterval(Double(second)), subject: "s\(second)",
+            severity: .info, details: details
+        )])
+    }
+    var database: OpaquePointer?
+    #expect(sqlite3_open(url.path, &database) == SQLITE_OK)
+    defer { sqlite3_close(database) }
+    var statement: OpaquePointer?
+    #expect(sqlite3_prepare_v2(database, "PRAGMA wal_checkpoint(PASSIVE)", -1, &statement, nil) == SQLITE_OK)
+    defer { sqlite3_finalize(statement) }
+    #expect(sqlite3_step(statement) == SQLITE_ROW)
+    // Column 1 is the number of frames in the WAL; the default autocheckpoint would have reset it near 1,000.
+    #expect(sqlite3_column_int(statement, 1) > 1_000)
+}
+
+@Test func processLastSeenIsWrittenWhenTheProcessExits() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appendingPathComponent("history.sqlite")
+    let repository = try HistoryRepository(databaseURL: url)
+    let start = Date(timeIntervalSince1970: 1_760_000_000)
+    try await repository.save(processes: makeProcessSnapshot(timestamp: start, cpu: 1, memory: 1_000, diskRead: 0, diskWrite: 0))
+    try await repository.save(processes: makeProcessSnapshot(timestamp: start.addingTimeInterval(10), cpu: 1, memory: 1_000, diskRead: 0, diskWrite: 0, name: "Renamed"))
+    #expect(try processRow(url)?.lastSeen == start.timeIntervalSince1970)
+    // Gone from the next snapshot: the row keeps the last time it was seen, and its last name.
+    try await repository.save(processes: ProcessSnapshot(timestamp: start.addingTimeInterval(20), applications: [], backgroundProcesses: []))
+    #expect(try processRow(url)?.lastSeen == start.addingTimeInterval(10).timeIntervalSince1970)
+    #expect(try processRow(url)?.name == "Renamed")
+}
+
+@Test func writerCheckpointsTheWALEveryFourThousandPages() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
+    // Pages rewritten by every batch then reach the database file once per checkpoint, not every 1,000 frames.
+    #expect(try await repository.integerQuery("PRAGMA wal_autocheckpoint") == 4_000)
 }
 
 private func processRow(_ url: URL) throws -> (name: String, lastSeen: Double)? {
@@ -575,6 +637,34 @@ private func scalar(_ url: URL, _ sql: String) -> Int {
     let points = try await repository.processSeries(processID: "42-1234.0", metric: .memoryBytes, from: .distantPast)
     #expect(points.map { $0.timestamp.timeIntervalSince(start) } == [0, 60])
     #expect(scalar(url, "SELECT weight FROM process_samples ORDER BY id LIMIT 1") == 6)
+}
+
+@Test func storageLimitPrunesInFewPassesWithoutOvershooting() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
+    let now = Date()
+    for index in 0..<200 {
+        let processes = (0..<50).map { pid in
+            ProcessMetrics(
+                identity: ProcessIdentity(pid: Int32(pid + 100), startTime: Date(timeIntervalSince1970: 1_234)),
+                name: "Process \(pid)", parentPID: 1, bundleIdentifier: nil, executablePath: nil,
+                userName: "test", cpuUsage: Double(index + 1), memoryBytes: 1_000, diskReadRate: 1, diskWriteRate: 1,
+                energyImpact: nil, threadCount: 1, isApplication: false
+            )
+        }
+        // Older than the hour of raw samples kept, one sample a minute: every row becomes a one-minute row.
+        let timestamp = now.addingTimeInterval(-7_200 + Double(index - 200) * 60)
+        try await repository.save(processes: ProcessSnapshot(timestamp: timestamp, applications: [], backgroundProcesses: processes))
+    }
+    let limit = try await repository.usedStorageBytes() / 2
+    // One-minute rows are keyed by process, so each pass rewrites every process's oldest page: rows deleted in many
+    // small passes cost far more disk writes than the same rows in a few.
+    let passes = try await repository.enforceStorageLimit(bytes: limit, now: now, batchRows: 50)
+    let used = try await repository.usedStorageBytes()
+    #expect(passes > 0 && passes <= 8)
+    #expect(used <= limit)
+    #expect(used > limit / 2)
 }
 
 @Test func storageLimitReusesFreedPagesInsteadOfRewritingTheFile() async throws {

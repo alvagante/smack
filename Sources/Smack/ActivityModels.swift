@@ -124,9 +124,13 @@ struct ActivityEvent: Identifiable, Sendable, Equatable {
 
     /// Deterministic identity, so replaying the same observation is idempotent while the same subject can
     /// produce a new event at a different second. `dedupe` is a short stable string chosen per kind.
+    /// The zero-padded second comes first so ids sort by time: the id is the events table's key, and a hash-only id
+    /// put every insert, and every prune at the row cap, on a random index page. 128 bits of the digest follow.
     static func makeID(kind: ActivityEventKind, subject: String, processID: String?, timestamp: Date, dedupe: String) -> String {
-        let seed = "\(kind.rawValue)|\(subject)|\(processID ?? "-")|\(Int(timestamp.timeIntervalSince1970))|\(dedupe)"
-        return SHA256.hash(data: Data(seed.utf8)).map { String(format: "%02x", $0) }.joined()
+        let second = Int(timestamp.timeIntervalSince1970)
+        let seed = "\(kind.rawValue)|\(subject)|\(processID ?? "-")|\(second)|\(dedupe)"
+        let digest = SHA256.hash(data: Data(seed.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
+        return String(format: "%010d-", max(0, second)) + digest
     }
 
     static func make(

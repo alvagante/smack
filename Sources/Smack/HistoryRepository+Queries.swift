@@ -77,13 +77,15 @@ extension HistoryRepository {
     }
 
     /// Programs (process names) with history between `start` and `end`, with interval-independent totals for ranking.
+    /// Last seen also takes the newest stored row, because `processes.last_seen` of a live process is refreshed only
+    /// every `processMetadataInterval`.
     func programs(from start: Date, to end: Date = .distantFuture) throws -> [HistoricalProgram] {
         try withStatement("""
-            SELECT p.name, COUNT(DISTINCT u.process_key), MAX(p.last_seen),
+            SELECT p.name, COUNT(DISTINCT u.process_key), MAX(MAX(p.last_seen), MAX(u.seen)),
                 SUM(u.cpu), MAX(u.cpu_peak), SUM(u.memory), MAX(u.memory_peak), SUM(u.disk) * 60, MAX(u.disk_peak),
                 SUM(u.wakeups), MAX(u.wakeups_peak)
             FROM (
-                SELECT process_key,
+                SELECT process_key, MAX(timestamp) AS seen,
                     SUM(cpu * weight) / SUM(weight) AS cpu, MAX(cpu) AS cpu_peak,
                     SUM(memory * weight) / SUM(weight) AS memory, MAX(memory) AS memory_peak,
                     SUM((disk_read + disk_write) * weight) / SUM(weight) AS disk, MAX(disk_read + disk_write) AS disk_peak,
@@ -91,7 +93,7 @@ extension HistoryRepository {
                 FROM process_samples WHERE timestamp >= ? AND timestamp <= ?
                 GROUP BY process_key, CAST(timestamp / 60 AS INTEGER)
                 UNION ALL
-                SELECT process_key,
+                SELECT process_key, timestamp,
                     cpu_total / sample_count, cpu_peak,
                     memory_total / sample_count, memory_peak,
                     (disk_read_total + disk_write_total) / sample_count, disk_read_peak + disk_write_peak,
