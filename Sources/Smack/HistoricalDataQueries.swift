@@ -38,6 +38,10 @@ final class HistoricalDataQueries {
         (try? await history.eventCounts(from: start, to: end)) ?? [:]
     }
 
+    func oldestEventDate() async throws -> Date? {
+        try await history.oldestEventDate()
+    }
+
     func controlSeries(
         _ metric: SystemMetric,
         from start: Date,

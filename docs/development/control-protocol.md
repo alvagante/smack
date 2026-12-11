@@ -115,7 +115,7 @@ New operations:
 | op | Optional request fields | Response |
 |---|---|---|
 | devservers | limit | Cached project-grouped listeners |
-| who | port (required), limit | Cached rows owning that port; notFound when absent |
+| who | port (required), limit, history | Cached rows owning that port; notFound when absent. With history true: listener intervals from Activity Events (fields port, pid, address, scope, from, until, coverageStart) |
 | agents | limit | Cached live sessions, no process arguments |
 | baseline | action, name, sections, base, against, strict, format | See below |
 

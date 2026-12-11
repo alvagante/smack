@@ -255,6 +255,12 @@ struct NetworkPortsView: View {
                                     .font(.caption)
                                     .help("Open \(url.absoluteString) in your browser")
                             }
+                            Button { store.navigate(to: PortHistory.timelineURL(port: port.port)) } label: {
+                                Label("History", systemImage: "clock.arrow.circlepath")
+                            }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                            .help("Show listener events for port \(port.port) on the Timeline, last 7 days")
                             VStack(alignment: .trailing, spacing: 5) {
                                 Text(":\(port.port)")
                                     .font(.headline.monospacedDigit())

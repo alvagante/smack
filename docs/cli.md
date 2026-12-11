@@ -29,6 +29,13 @@ Turn the CLI, Shortcuts actions and `smack://` links on or off in Settings > Aut
 | `baseline` | `create`, `list`, `diff`, `export` machine baselines |
 | `open URL` | Open a [`smack://` page](url-scheme.md) |
 
+`smack who PORT --history` lists who listened on a port and when, newest first, for every listener (not only
+dev servers). It reads the listener Activity Events: listeners are sampled every 60 seconds by default while the
+Panel is closed, so shorter ones are missed, and coverage starts at the oldest event (`coverageStart`). `from`
+reads `before <coverageStart>` when no opening was recorded. `until` reads `still open` when the latest port
+snapshot confirms the listener, and `end unknown` otherwise. A Smack without this command answers
+`invalidRequest`.
+
 History metrics: `cpu`, `memoryUsedBytes`, `memoryPressure`, `swapUsedBytes`, `gpuUtilization`,
 `networkReceiveRate`, `networkSendRate`, `diskReadRate`, `diskWriteRate`.
 
