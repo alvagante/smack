@@ -32,13 +32,14 @@ public struct ControlRequest: Codable, Sendable {
     public var base: String?
     public var against: String?
     public var strict: Bool?
+    public var format: String?
     public init(op: String, limit: Int = 100, port: Int? = nil, url: String? = nil, version: Int = ControlProtocol.version) {
         self.version = version; self.op = op; self.limit = limit; self.port = port; self.url = url
     }
     public static func decode(_ data: Data) throws -> Self {
         guard data.count <= ControlProtocol.requestLimit,
               let keys = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Set(keys.keys).isSubset(of: ["version", "op", "limit", "port", "url", "sort", "app", "since", "until", "kinds", "search", "metric", "resolution", "follow", "action", "ruleID", "duration", "name", "sections", "base", "against", "strict"]) else {
+              Set(keys.keys).isSubset(of: ["version", "op", "limit", "port", "url", "sort", "app", "since", "until", "kinds", "search", "metric", "resolution", "follow", "action", "ruleID", "duration", "name", "sections", "base", "against", "strict", "format"]) else {
             throw ControlError.invalidRequest
         }
         let request = try JSONDecoder().decode(Self.self, from: data)
@@ -71,11 +72,12 @@ public struct ControlRequest: Codable, Sendable {
                   action == "create" || (name == nil && sections == nil),
                   action == "diff" || (against == nil && strict == nil),
                   action != "export" || base != nil,
+                  format == nil || (action == "export" && format == "facts"),
                   action != "create" && action != "list" || base == nil else { throw ControlError.invalidRequest }
         }
         guard op != "who" || port != nil else { throw ControlError.invalidRequest }
         let allowed: [String: Set<String>] = [
-            "baseline": ["action", "name", "sections", "base", "against", "strict"],
+            "baseline": ["action", "name", "sections", "base", "against", "strict", "format"],
             "ps": ["sort", "app"], "ports": ["port"], "who": ["port"], "open": ["url"],
             "events": ["since", "until", "kinds", "search", "follow"],
             "history": ["since", "until", "metric", "resolution"],
@@ -85,7 +87,7 @@ public struct ControlRequest: Codable, Sendable {
             (kinds != nil, "kinds"), (search != nil, "search"), (follow != nil, "follow"),
             (metric != nil, "metric"), (resolution != nil, "resolution"),
             (name != nil, "name"), (sections != nil, "sections"), (base != nil, "base"),
-            (against != nil, "against"), (strict != nil, "strict"), (action != nil, "action"), (ruleID != nil, "ruleID"), (duration != nil, "duration")]
+            (against != nil, "against"), (strict != nil, "strict"), (format != nil, "format"), (action != nil, "action"), (ruleID != nil, "ruleID"), (duration != nil, "duration")]
             .filter { $0.0 }.map { $0.1 })
         guard supplied.isSubset(of: allowed[op] ?? []) else { throw ControlError.invalidRequest }
     }

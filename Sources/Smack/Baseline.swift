@@ -86,7 +86,8 @@ struct BaselineDocument: Codable, Sendable, Equatable {
 
     static let sizeLimit = 32 * 1024 * 1024
 
-    func encoded(home: String = FileManager.default.homeDirectoryForCurrentUser.path) throws -> Data {
+    /// A copy with portable paths and items in identity order.
+    private func normalized(home: String) -> Self {
         var copy = self
         for id in copy.sections.keys {
             var section = copy.sections[id]!
@@ -96,12 +97,42 @@ struct BaselineDocument: Codable, Sendable, Equatable {
             section.error = section.error.map { Self.normalize($0, home: home) }
             copy.sections[id] = section
         }
+        return copy
+    }
+
+    func encoded(home: String = FileManager.default.homeDirectoryForCurrentUser.path) throws -> Data {
+        let copy = normalized(home: home)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         let data = try encoder.encode(copy)
         guard data.count <= Self.sizeLimit else { throw BaselineError("Baseline exceeds 32 MiB") }
         return data
+    }
+
+    /// The baseline as one structured `smack` fact for configuration management. Items nest by their identity
+    /// values, one level each, so no separator can make two of them collide. Each section keeps its status:
+    /// an item missing from a section that is not complete is unknown, not absent.
+    func facts(home: String = FileManager.default.homeDirectoryForCurrentUser.path) throws -> Data {
+        func nested(_ items: [BaselineItem], by identity: ArraySlice<String>) -> [String: Any] {
+            guard let first = identity.first else { return items.first ?? [:] }
+            return Dictionary(grouping: items, by: { $0[first] ?? "" }).mapValues { group in
+                nested(group.map { item in item.filter { $0.key != first } }, by: identity.dropFirst())
+            }
+        }
+        var sections: [String: Any] = [:]
+        for (id, section) in normalized(home: home).sections {
+            var fact: [String: Any] = ["status": section.status.rawValue]
+            fact["error"] = section.error
+            fact["coverage"] = section.coverage
+            if section.status != .unavailable, let rule = BaselineDiff.rules[id] {
+                fact["items"] = nested(section.items, by: rule.identity[...])
+            }
+            sections[id] = fact
+        }
+        let smack: [String: Any] = ["schemaVersion": schemaVersion, "name": name, "capturedAt": capturedAt.ISO8601Format(),
+                                    "machine": machine, "sections": sections]
+        return try JSONSerialization.data(withJSONObject: ["smack": smack], options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
     }
 
     static func normalize(_ value: String, home: String) -> String {

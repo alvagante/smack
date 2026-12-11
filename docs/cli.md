@@ -36,7 +36,7 @@ History metrics: `cpu`, `memoryUsedBytes`, `memoryPressure`, `swapUsedBytes`, `g
 
 | Option | Effect |
 |---|---|
-| `--format table\|json\|csv\|tsv` | Output format; `--json` is a shortcut for `--format json` |
+| `--format table\|json\|csv\|tsv` | Output format; `--json` is a shortcut for `--format json`. `baseline export` also accepts `facts` |
 | `--limit N` | Maximum rows, 1 to 1000 (default 100) |
 | `--launch` | Start Smack if it is not running |
 | `--socket PATH` | Use a non-default control socket |
@@ -74,11 +74,16 @@ smack baseline list
 smack baseline diff                                   # newest stored baseline vs now
 smack baseline diff /tmp/base.json --against /tmp/other-mac.json --json
 smack baseline export 2026-11-01T100000.000Z-post-onboarding.json -o /tmp/baseline.json
+smack baseline export 2026-11-01T100000.000Z-post-onboarding.json --format facts -o /tmp/smack.json
 ```
 
 `diff` prints Markdown, or JSON with `--json`, and exits `0` with no drift, `2` with drift.
 `--strict` also counts sections that could not be compared. See the
 [baseline format](baseline-format.md) for sections and file layout.
+
+`export --format facts` prints the stored baseline as one structured `smack` fact. Saved as a `.json`
+file in a Facter external facts directory, Puppet reads it as `$facts['smack']`. See
+[facts](baseline-format.md#facts).
 
 ## Privacy
 

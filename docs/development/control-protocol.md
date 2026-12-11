@@ -117,7 +117,7 @@ New operations:
 | devservers | limit | Cached project-grouped listeners |
 | who | port (required), limit | Cached rows owning that port; notFound when absent |
 | agents | limit | Cached live sessions, no process arguments |
-| baseline | action, name, sections, base, against, strict | See below |
+| baseline | action, name, sections, base, against, strict, format | See below |
 
 Requests are capped at 64 KiB and reject fields outside the explicit per-operation allowlist.
 Responses are capped at 48 MiB; oversized envelopes return responseTooLarge. Baseline documents
@@ -134,8 +134,9 @@ Baseline request action is one of create, list, diff, export:
   Metadata contains payload (JSON report text), markdown, and drift ("true" or "false").
   Strict includes not-compared sections when calculating the drift flag.
 - export: base is a required stored filename ID. Metadata.payload contains baseline JSON text.
+  Optional format `facts` makes it the [facts](../baseline-format.md#facts) JSON. Apps without it answer invalidRequest.
 
-Only create permits name/sections; only diff permits against/strict.
+Only create permits name/sections; only diff permits against/strict; only export permits format.
 Paths are at most 4096 UTF-8 bytes. The CLI resolves relative file paths in its own working directory
 before sending a request. File output is performed by the CLI, not by a socket-supplied output path.
 Errors can include a human-readable metadata.message.

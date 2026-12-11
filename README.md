@@ -32,7 +32,7 @@ Smack lives in the notch and menu bar. Move the pointer up to see what your Mac 
 - **Security:** offline checks for SIP, encryption, exposure, MDM, privacy grants and persistence changes.
 - **Timeline:** Smack activity, on-demand unified logs, diagnostic reports and selected log files, with source coverage, custom time ranges and event inspection.
 - **History and Insights:** stored system and per-program history, zoomable charts, and top disk writers and new destinations.
-- **Baselines:** snapshot a Mac and see what has changed since, or compare it with another Mac ([format](docs/baseline-format.md)).
+- **Baselines:** snapshot a Mac and see what has changed since, or compare it with another Mac ([format](docs/baseline-format.md)). Export one as [Puppet facts](docs/baseline-format.md#facts).
 - **Alerts:** local notifications for thresholds and events (CPU, memory, disk, battery, new listeners, persistence).
 - **Storage explorer:** a disk usage map of your home folder or the whole disk.
 - **Installed apps:** app sizes and uninstall to the Trash.
