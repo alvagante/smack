@@ -97,21 +97,35 @@ extension HistoryRepository {
         }
     }
 
-    /// Applies the retention window (clamped to the valid range), then keeps the newest `rowCap` rows
-    /// (the Maximum events setting unless a test overrides it).
+    /// Applies the retention window (clamped to the valid range), then holds the table to `rowCap` rows
+    /// (the Maximum events setting unless a test overrides it). Process and connection events go first,
+    /// oldest first: there are so many that they would otherwise evict every rarer event within days.
     func pruneEvents(settings: CollectionSettings, now: Date = Date(), rowCap: Int? = nil) throws {
         let rowCap = rowCap ?? settings.activity.maximumEventRows
         let range = CollectionSettings.eventRetentionRange
         let days = min(max(settings.activity.eventRetentionDays, range.lowerBound), range.upperBound)
         try deleteEvents(before: now.addingTimeInterval(-TimeInterval(days) * 86_400))
-        var excess = try eventCount() - max(0, rowCap)
-        while excess > 0 {
-            let batch = min(excess, Self.eventPruneBatch)
+        let excess = try eventCount() - max(0, rowCap)
+        // The unary plus keeps SQLite on the timestamp index, so it stops at the limit instead of sorting every match.
+        let frequent = try deleteOldestEvents(excess, matching: "+kind IN ('processStarted', 'processExited', 'connectionOpened', 'connectionClosed')")
+        try deleteOldestEvents(excess - frequent)
+    }
+
+    /// Deletes up to `count` events, oldest first and in batches, and returns how many were deleted.
+    @discardableResult
+    private func deleteOldestEvents(_ count: Int, matching condition: String = "1") throws -> Int {
+        var total = 0
+        while total < count {
+            let batch = min(count - total, Self.eventPruneBatch)
+            var deleted = 0
             try transaction {
-                try execute("DELETE FROM events WHERE id IN (SELECT id FROM events ORDER BY timestamp, id LIMIT \(batch))")
+                try execute("DELETE FROM events WHERE id IN (SELECT id FROM events WHERE \(condition) ORDER BY timestamp, id LIMIT \(batch))")
+                deleted = Int(sqlite3_changes(database))
             }
-            excess -= batch
+            total += deleted
+            if deleted < batch { break }
         }
+        return total
     }
 
     func metadata(_ key: String) throws -> String? {

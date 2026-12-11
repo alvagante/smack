@@ -43,6 +43,35 @@ import Testing
     #expect(remaining.map(\.subject) == ["n0", "n1", "n2", "n3"])
 }
 
+@Test func rowCapEvictsProcessAndConnectionEventsFirst() async throws {
+    let directory = try obsTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("h.sqlite"))
+    let now = Date(timeIntervalSince1970: 10_000_000)
+    let base = now.timeIntervalSince1970 - 100
+    try await repository.save(events: [
+        obsEvent(.processStarted, at: base - 8 * 86_400, subject: "expired process"),
+        obsEvent(.listenerOpened, at: base - 8 * 86_400, subject: "expired listener"),
+        obsEvent(.listenerOpened, at: base, subject: "listener"),
+        obsEvent(.systemSleep, at: base + 1, subject: "sleep"),
+        obsEvent(.processStarted, at: base + 2, subject: "started"),
+        obsEvent(.processExited, at: base + 3, subject: "exited"),
+        obsEvent(.connectionOpened, at: base + 4, subject: "opened"),
+        obsEvent(.connectionClosed, at: base + 5, subject: "closed"),
+        obsEvent(.processStarted, at: base + 6, subject: "newest process"),
+    ])
+    var settings = CollectionSettings()
+    settings.activity.eventRetentionDays = 7
+    func remaining(rowCap: Int) async throws -> [String] {
+        try await repository.pruneEvents(settings: settings, now: now, rowCap: rowCap)
+        return try await repository.events(from: .distantPast, to: .distantFuture, kinds: nil, search: "", limit: 20).map(\.subject)
+    }
+    #expect(try await remaining(rowCap: 5) == ["newest process", "closed", "opened", "sleep", "listener"])
+    #expect(try await remaining(rowCap: 3) == ["newest process", "sleep", "listener"])
+    // With only rare events left, the cap still holds.
+    #expect(try await remaining(rowCap: 1) == ["sleep"])
+}
+
 @Test func metadataRoundTrips() async throws {
     let directory = try obsTemporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }

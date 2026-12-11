@@ -727,7 +727,7 @@ struct SettingsView: View {
         if settings.settings.activity.recordActivity {
             Section {
                 StepperRow(title: "Event retention", help: "How long timeline events are kept. Events are also capped in number.", text: "\(settings.settings.activity.eventRetentionDays) days", value: binding(\.activity.eventRetentionDays), range: CollectionSettings.eventRetentionRange)
-                StepperRow(title: "Maximum events", help: "The newest events kept regardless of retention; older ones are deleted first. About 335 bytes each on disk.",
+                StepperRow(title: "Maximum events", help: "The most events kept, regardless of retention. Over it, the oldest process and connection events are deleted first, then the oldest of any kind. About 335 bytes each on disk.",
                            text: settings.settings.activity.maximumEventRows.formatted(), value: binding(\.activity.maximumEventRows), range: CollectionSettings.maximumEventRowsRange, step: 10_000)
                 StepperRow(title: "Timeline read limit", help: "Newest events the Timeline loads for the selected window. Filters and search work on these; older events in the window are shaded as not loaded. Higher values use more memory and slow the page.",
                            text: settings.settings.activity.timelineReadLimit.formatted(), value: binding(\.activity.timelineReadLimit), range: CollectionSettings.timelineReadLimitRange, step: 500)
