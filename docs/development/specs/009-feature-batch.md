@@ -1,6 +1,6 @@
 # Spec 009: First feature batch
 
-Status: implemented. Release measurement for steps 5 and 7 pending.
+Status: implemented and measured ([measurement](../measurements/spec009-feature-batch-20261211.md)).
 Date: 2026-12-11
 Sources: spec 006 section 6, spec 003 section 9 (chart markers), spec 005 open question 1
 
