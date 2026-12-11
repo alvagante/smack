@@ -6,6 +6,7 @@ All notable changes to Smack are documented in this file.
 
 ### Added
 
+- **Keeping this Mac awake:** System details lists the processes preventing system or display sleep, the reason each gives and since when (Direct Build only). One in-process call every 5 seconds while the page is on screen, nothing while hidden, nothing stored. Release measurement pending.
 - **Port history:** `smack who PORT --history` lists who listened on a port and when, and Network Ports gains a History action that opens the Timeline filtered to the port. Built from listener events already recorded, so short listeners are missed. No new background work or writes; one event query plus the start of coverage per command.
 - **Event Markers on Resource Insights:** CPU, Memory, Network, Disk Activity and GPU history charts mark sleep, wake, power source and alert events, plus the resource's own (thermal pressure, memory pressure, network changes, volume mounts). They follow Show events on charts; the live range has none. One bounded, indexed event query per range change.
 - **Baseline facts:** `smack baseline export ID --format facts` prints a stored baseline as one structured `smack` fact for Puppet and other configuration management. Sections that are not complete carry their status. No cost unless run.

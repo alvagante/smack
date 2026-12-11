@@ -173,6 +173,10 @@ _Avoid_: Open Files (a snapshot, not a trace), fs_usage
 **Open Log File**:
 A nonempty, recently modified file with a log-like path held open by an Application process, discovered from its Open Files snapshot and readable on demand.
 
+**Power Assertion**:
+A claim a process holds that prevents system or display sleep, with the reason it gives. Read only while System Details is on screen, never stored.
+_Avoid_: Wake lock
+
 **Profiling Run**:
 An on-demand, time-limited diagnostic of one Application process by a developer tool (footprint, vmmap, heap, leaks, sample), reduced to highlights next to the full output.
 _Avoid_: Diagnostics, profile
