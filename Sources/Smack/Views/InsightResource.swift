@@ -28,6 +28,19 @@ enum InsightResource: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Event Marker kinds drawn on this resource's history chart. Process and connection events are left out:
+    /// there are too many to draw.
+    var markerKinds: Set<ActivityEventKind> {
+        let common: Set<ActivityEventKind> = [.systemSleep, .systemWake, .powerSourceChanged, .alertFired]
+        return switch self {
+        case .cpu: common.union([.thermalPressureChanged])
+        case .memory: common.union([.memoryPressureChanged])
+        case .network: common.union([.networkInterfaceUp, .networkInterfaceDown, .networkAddressChanged])
+        case .disk: common.union([.volumeMounted, .volumeUnmounted])
+        case .gpu: common
+        }
+    }
+
     var profile: InsightProfile {
         switch self {
         case .cpu:
