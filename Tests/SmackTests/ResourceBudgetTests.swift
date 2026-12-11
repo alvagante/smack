@@ -4,6 +4,23 @@ import Testing
 @testable import Smack
 
 struct ResourceBudgetTests {
+    @Test @MainActor func powerAssertionsAreReadOnlyWhileVisibleOncePerInterval() async {
+        final class Reader: PowerAssertionReading, @unchecked Sendable {
+            var reads = 0
+            func read() -> [PowerAssertionGroup]? { reads += 1; return [] }
+        }
+        let reader = Reader()
+        let model = PowerAssertionsModel(reader: reader)
+        await model.monitor(visible: false) {}
+        #expect(reader.reads == 0)
+        var pauses = 0
+        await model.monitor(visible: true) {
+            pauses += 1
+            if pauses == 3 { throw CancellationError() }
+        }
+        #expect(reader.reads == 3)
+        #expect(PowerAssertionsModel.interval == .seconds(5))
+    }
     @Test func applicationLogDiscoveryBoundsMetadataReads() {
         let process = ProcessRef(id: "p", pid: 1, name: "app")
         let rows = (0..<600).map { AggregatedPath(id: "\($0)", path: "/tmp/\($0).log", descriptorType: "VNODE", processes: [process]) }
