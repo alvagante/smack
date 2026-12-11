@@ -341,7 +341,15 @@ extension AutomationSnapshot {
             let maximumAge = 2 * max(60, store.settingsStore.settings.sampling.backgroundNetworkSeconds)
             let live = store.networkPorts.flatMap { now.timeIntervalSince($0.timestamp) <= maximumAge ? $0.ports : nil }
             let intervals = PortHistory.intervals(port: port, events: stored + pending, live: live)
-            guard !intervals.isEmpty else { return ControlResponse(error: .notFound) }
+            guard !intervals.isEmpty else {
+                let activity = store.settingsStore.settings.activity
+                guard activity.recordActivity, activity.recordNetworkEvents else {
+                    var response = ControlResponse(error: .unavailable)
+                    response.metadata = ["message": "Off: network events are not recorded."]
+                    return response
+                }
+                return ControlResponse(error: .notFound)
+            }
             return ControlResponse(records: PortHistory.records(intervals, port: port, coverageStart: coverage, limit: request.limit))
         } catch {
             return ControlResponse(error: .unavailable)
