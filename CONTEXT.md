@@ -358,6 +358,10 @@ _Avoid_: Assistant, bot, Privileged Helper
 One running AI Agent process tree, rooted at the agent's process, with its MCP servers, helpers, recent commands, network and log; Working or Idle from its CPU, kept ten minutes as Recently ended after it exits.
 _Avoid_: Session alone, conversation, chat
 
+**Session Footprint**:
+The estimated CPU time, peak memory and bytes read and written of one Agent Session, added up from process samples, with the time observed. A parent session includes its nested ones. Written into the ended event.
+_Avoid_: Cost, usage
+
 **Agents Context**:
 The user and project instruction, rule, skill and agent files available to an installed AI Agent in a Project. Recursive discovery includes only Markdown context documents and recognized extensionless instruction files, not skill scripts or other supporting files. Its default-context preview merges full instruction files with user files first, following `@path` imports of agents that support them (Claude Code, Gemini) and adding the auto memory index where the agent has one, then name/description metadata of skills (SKILL.md), slash commands and agent definitions. Full skill, command and agent bodies, supporting files and rules scoped by `paths:` frontmatter load on demand; plugin skills are not discovered. The preview names what the agent also receives but Smack cannot read from files (system prompt, environment and git snapshot, MCP servers, conversation) and shows each block beside its source file, copying only the text. Claude Code selection follows its Project instructions setting, including the default AGENTS.md fallback when no project CLAUDE.md exists. It is a static view, not the agent's built-in system prompt or its dynamically selected runtime context.
 _Avoid_: System prompt, effective prompt

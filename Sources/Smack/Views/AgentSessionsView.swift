@@ -241,6 +241,9 @@ struct AgentSessionDetail: View {
                 ResourceStat(title: "Uptime", systemImage: "clock", value: Formatting.duration((session.endedAt ?? Date()).timeIntervalSince(session.startedAt))),
                 ResourceStat(title: "PID", systemImage: "number", value: String(session.root.pid))
             ], headlineWidth: 110)
+            Text("\(session.endedAt == nil ? "So far" : "Total") (estimate): \(session.footprint.observedSeconds > 0 ? session.footprint.summary : "Unavailable")")
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                .help("Added up from process samples. Processes that live between two samples are missed, and time Smack did not sample, such as sleep or with background process sampling off, is not counted. Includes nested sessions, so do not add a nested session to its parent.")
         }
     }
 

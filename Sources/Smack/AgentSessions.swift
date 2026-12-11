@@ -56,6 +56,52 @@ struct ResourceTotals: Codable, Sendable {
     var networkSend: Double?
 }
 
+/// What an Agent Session used over the samples Smack took of it. An estimate: processes that live between two
+/// samples are missed, and a parent session includes its nested ones.
+struct SessionFootprint: Codable, Sendable, Equatable {
+    /// Longest stretch one sample stands for, so sleep and long gaps do not count as work.
+    static let maximumSampleSeconds: TimeInterval = 300
+
+    var cpuSeconds: Double = 0
+    var peakMemoryBytes: UInt64 = 0
+    var bytesRead: Double = 0
+    var bytesWritten: Double = 0
+    var observedSeconds: TimeInterval = 0
+
+    mutating func add(_ totals: ResourceTotals, seconds: TimeInterval) {
+        cpuSeconds += totals.cpu / 100 * seconds
+        peakMemoryBytes = max(peakMemoryBytes, totals.memory)
+        bytesRead += totals.diskRead * seconds
+        bytesWritten += totals.diskWrite * seconds
+        observedSeconds += seconds
+    }
+
+    /// Details of the `agentSessionEnded` event; empty when no time was observed.
+    var details: [String: String] {
+        guard observedSeconds > 0 else { return [:] }
+        return ["footprintCPUSeconds": String(Int(cpuSeconds.rounded())), "footprintPeakMemoryBytes": String(peakMemoryBytes),
+                "footprintReadBytes": String(Int(bytesRead.rounded())), "footprintWrittenBytes": String(Int(bytesWritten.rounded())),
+                "footprintObservedSeconds": String(Int(observedSeconds.rounded()))]
+    }
+
+    var summary: String {
+        "CPU time \(Formatting.duration(cpuSeconds)), peak memory \(Formatting.bytes(peakMemoryBytes)), "
+            + "read \(Formatting.bytes(UInt64(max(0, bytesRead)))), written \(Formatting.bytes(UInt64(max(0, bytesWritten)))), "
+            + "observed \(Formatting.duration(observedSeconds))"
+    }
+}
+
+extension SessionFootprint {
+    init?(details: [String: String]) {
+        guard let cpu = details["footprintCPUSeconds"].flatMap(Double.init),
+              let memory = details["footprintPeakMemoryBytes"].flatMap(UInt64.init),
+              let read = details["footprintReadBytes"].flatMap(Double.init),
+              let written = details["footprintWrittenBytes"].flatMap(Double.init),
+              let observed = details["footprintObservedSeconds"].flatMap(Double.init) else { return nil }
+        self.init(cpuSeconds: cpu, peakMemoryBytes: memory, bytesRead: read, bytesWritten: written, observedSeconds: observed)
+    }
+}
+
 struct AgentSessionLog: Codable, Sendable {
     var path: String
     var size: Int
@@ -76,6 +122,7 @@ struct AgentSession: Identifiable, Codable, Sendable {
     var listeners: [ListeningPort] = []
     var remoteHosts: [RemoteHostSummary] = []
     var totals = ResourceTotals()
+    var footprint = SessionFootprint()
     var log: AgentSessionLog?
 }
 
@@ -152,6 +199,7 @@ actor AgentSessionTracker {
             }
         }
         guard !Task.isCancelled, latestRequest == snapshot.timestamp else { return (ordered(), []) }
+        let previousTimestamp = lastTimestamp
         lastTimestamp = snapshot.timestamp
         configuredServers = servers
         mcpChecked = checked
@@ -160,6 +208,7 @@ actor AgentSessionTracker {
         var events = openSessions(all: all, byPID: byPID, children: children, at: snapshot.timestamp)
         events += refreshSessions(all: all, live: live, projects: projects, at: snapshot.timestamp)
         rollUpParentTotals()
+        accumulateFootprints(since: previousTimestamp, at: snapshot.timestamp)
         if let network, latestNetwork.map({ network.timestamp >= $0.timestamp }) ?? true { latestNetwork = network }
         if let latestNetwork { annotate(latestNetwork) }
         events = events.map { value in
@@ -306,6 +355,16 @@ actor AgentSessionTracker {
         }
     }
 
+    /// After the roll-up, so a parent session's footprint includes its nested ones.
+    private func accumulateFootprints(since previous: Date?, at timestamp: Date) {
+        for (id, session) in sessions where session.endedAt == nil {
+            let elapsed = previous.map {
+                min(timestamp.timeIntervalSince($0), SessionFootprint.maximumSampleSeconds, timestamp.timeIntervalSince(session.startedAt))
+            } ?? 0
+            sessions[id]?.footprint.add(session.totals, seconds: max(0, elapsed))
+        }
+    }
+
     func annotate(_ network: NetworkPortSnapshot) {
         guard latestNetwork.map({ network.timestamp >= $0.timestamp }) ?? true else { return }
         latestNetwork = network
@@ -350,8 +409,10 @@ actor AgentSessionTracker {
 
     private func ordered() -> [AgentSession] { sessions.values.sorted { $0.id < $1.id } }
     private func event(_ kind: ActivityEventKind, _ session: AgentSession, at date: Date) -> ActivityEvent {
-        .make(kind: kind, timestamp: date, subject: session.agentID, processID: session.root.id,
-              severity: .info, details: ["agentID": session.agentID, "agentSession": session.id,
-              "pid": String(session.root.pid), "project": session.project?.name ?? ""], dedupe: session.id)
+        var details = ["agentID": session.agentID, "agentSession": session.id,
+                       "pid": String(session.root.pid), "project": session.project?.name ?? ""]
+        if kind == .agentSessionEnded { details.merge(session.footprint.details) { current, _ in current } }
+        return .make(kind: kind, timestamp: date, subject: session.agentID, processID: session.root.id,
+                     severity: .info, details: details, dedupe: session.id)
     }
 }
