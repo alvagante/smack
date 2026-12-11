@@ -80,6 +80,15 @@ extension HistoryRepository {
         }
     }
 
+    /// Start of the Timeline's coverage; nil with no events.
+    func oldestEventDate() throws -> Date? {
+        try withStatement("SELECT MIN(timestamp) FROM events") { statement in
+            let result = sqlite3_step(statement)
+            guard result == SQLITE_ROW else { throw sqliteError(code: result) }
+            return sqlite3_column_type(statement, 0) == SQLITE_NULL ? nil : Date(timeIntervalSince1970: sqlite3_column_double(statement, 0))
+        }
+    }
+
     func eventCount() throws -> Int {
         try integerQuery("SELECT COUNT(*) FROM events")
     }

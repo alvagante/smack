@@ -42,7 +42,7 @@ private struct CLIInvocation {
             paths = [args[index + 1]]; args.removeSubrange(index...index + 1)
         }
         guard let op = args.first, ["baseline", "status", "ps", "apps", "ports", "devservers", "agents", "who", "events", "history", "startup", "posture", "alerts", "open"].contains(op) else {
-            fputs("Usage: smack <baseline|status|ps|apps|ports|devservers|agents|who|events|history|startup|posture|alerts|open> [--json | --format table|json|csv|tsv] [--socket path] [--limit N] [--port N]\n       smack baseline export ID [--format facts] [-o FILE]\n", stderr)
+            fputs("Usage: smack <baseline|status|ps|apps|ports|devservers|agents|who|events|history|startup|posture|alerts|open> [--json | --format table|json|csv|tsv] [--socket path] [--limit N] [--port N]\n       smack who PORT [--history]  (history covers listeners sampled while Smack ran; short ones are missed)\n       smack baseline export ID [--format facts] [-o FILE]\n", stderr)
             return usageError
         }
         args.removeFirst()
@@ -77,6 +77,7 @@ private struct CLIInvocation {
             let flag = args.removeFirst()
             if flag == "--strict" { request.strict = true; continue }
             if flag == "--follow" { request.follow = true; continue }
+            if flag == "--history" { request.history = true; continue }
             guard !args.isEmpty else { return usageError }
             let value = args.removeFirst()
             switch flag {
@@ -164,6 +165,9 @@ private struct CLIInvocation {
                 }
                 if let error = response.error {
                     if let message = response.metadata?["message"] { fputs(try CLIOutputFormat.escaped(message) + "\n", stderr) }
+                    if error == .invalidRequest, request.history == true {
+                        fputs("This Smack does not support --history; update Smack.\n", stderr)
+                    }
                     fputs("\(error.rawValue) (app protocol \(response.version), CLI protocol \(request.version))\n", stderr)
                     return error == .unsupportedVersion && !baselineInvocation ? 4 : 1
                 }
@@ -181,12 +185,13 @@ private struct CLIInvocation {
                     }
                     return response.metadata?["drift"] == "true" ? 2 : 0
                 }
+                let columns = request.history == true ? "who-history" : op
                 if !printedHeader {
                     printedHeader = true
-                    if let header = format.header(op: op) { print(header, terminator: format.lineEnding) }
+                    if let header = format.header(op: columns) { print(header, terminator: format.lineEnding) }
                 }
                 for record in response.records {
-                    print(try format.row(record, op: op), terminator: format.lineEnding)
+                    print(try format.row(record, op: columns), terminator: format.lineEnding)
                 }
                 if response.end { break }
                 fflush(stdout)

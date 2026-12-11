@@ -161,6 +161,7 @@ enum AutomationSnapshot {
         do { try request.validate() } catch { return ControlResponse(error: .invalidRequest) }
         guard let store else { return ControlResponse(error: .unavailable) }
         if request.op == "baseline" { return await baselineResponse(request, store: store) }
+        if request.op == "who", request.history == true { return await portHistoryResponse(request, store: store) }
         if request.op == "events" || request.op == "history" {
             let end = request.until.map(Date.init(timeIntervalSince1970:)) ?? Date()
             let start = request.since.map(Date.init(timeIntervalSince1970:)) ?? end.addingTimeInterval(-3600)
@@ -315,6 +316,35 @@ extension AutomationSnapshot {
             var response = ControlResponse(error: (error as? ControlError) ?? .unavailable)
             response.metadata = ["message": error.localizedDescription]
             return response
+        }
+    }
+}
+
+extension AutomationSnapshot {
+    /// `smack who PORT --history`: one event query plus the start of coverage.
+    static func portHistoryResponse(_ request: ControlRequest, store: MonitorStore, now: Date = Date()) async -> ControlResponse {
+        guard Capabilities.supportsNetworkPortInspection, let port = request.port.flatMap(UInt16.init(exactly:)) else {
+            return ControlResponse(error: .unavailable)
+        }
+        do {
+            let stored = try await store.activityFeed.loadEvents(from: .distantPast, to: now, kinds: [.listenerOpened, .listenerClosed],
+                search: PortHistory.searchTerm(port: port), limit: PortHistory.eventLimit)
+            // Events not yet written are matched on detail values, which the stored-text term does not match.
+            let known = Set(stored.map(\.id))
+            let pending = store.activityFeed.recentEvents.filter {
+                !known.contains($0.id) && ($0.kind == .listenerOpened || $0.kind == .listenerClosed) && $0.details["port"] == String(port)
+            }
+            // A capped query covers less than the Timeline does.
+            let coverage = stored.count >= PortHistory.eventLimit
+                ? stored.map(\.timestamp).min() : try await store.historicalData.oldestEventDate()
+            // Only a recent snapshot can confirm that a listener is still open.
+            let maximumAge = 2 * max(60, store.settingsStore.settings.sampling.backgroundNetworkSeconds)
+            let live = store.networkPorts.flatMap { now.timeIntervalSince($0.timestamp) <= maximumAge ? $0.ports : nil }
+            let intervals = PortHistory.intervals(port: port, events: stored + pending, live: live)
+            guard !intervals.isEmpty else { return ControlResponse(error: .notFound) }
+            return ControlResponse(records: PortHistory.records(intervals, port: port, coverageStart: coverage, limit: request.limit))
+        } catch {
+            return ControlResponse(error: .unavailable)
         }
     }
 }

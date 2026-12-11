@@ -285,6 +285,10 @@ The earliest and latest timestamps observed for a Timeline Source. A sampled log
 An Activity Event drawn on a History or Resource Insight chart.
 _Avoid_: Annotation
 
+**Port History**:
+Who listened on a port and when, paired from listener Activity Events. Coverage starts at the oldest event, and listeners shorter than the sampling interval are missed.
+_Avoid_: Port log
+
 **Change Window**:
 The interval since the user last hid the Panel, used by What changed. It falls back to the last hour when unknown or out of range.
 _Avoid_: Session

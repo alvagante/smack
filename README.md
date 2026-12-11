@@ -19,7 +19,7 @@ Smack lives in the notch and menu bar. Move the pointer up to see what your Mac 
 - **Live dashboard:** CPU, GPU, memory, network, disk, battery and thermal, with live, 1h, 24h and 7d charts.
 - **Applications and processes:** sortable lists with open files, connections, threads, libraries, signature, ancestry and logs; filter active and network-facing sockets and expand details.
 - **Profiling:** `footprint`, `vmmap`, `heap`, `leaks` and `sample` results summarized per application.
-- **Network:** per-process traffic, listening ports and every TCP connection grouped by application.
+- **Network:** per-process traffic, listening ports and who held them before (`smack who PORT --history`), and every TCP connection grouped by application.
 - **Dev servers:** local listeners grouped by project, with git branch, Docker Compose context and every HTTP(S) endpoint linked on an expandable Summary tile.
 - **AI agents:** live coding-agent sessions with Working/Idle state, live CPU, memory, disk and network charts, nested sessions, MCP servers, helpers, listeners and recent commands, with separate Active Sessions, Saved Sessions (clickable column sorting, combinable agent filter chips, search and key stats), and Configs pages.
 - **Session Timeline:** every prompt, answer, command, MCP and tool call of a Claude Code, Codex or OpenCode session on zoomable lanes, live or replayed from History, with each event's full text, output or diff a click away and the details box beside or under the chart.
