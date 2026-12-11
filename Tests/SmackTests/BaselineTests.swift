@@ -126,6 +126,70 @@ private struct FixtureBaselineCollector: BaselineSectionCollector {
     catch is CancellationError {} catch { Issue.record("Unexpected cancellation error") }
 }
 
+@Test func baselineFactsNestByIdentityWithoutCollisions() throws {
+    var doc = BaselineDocument(name: "golden", machine: ["model": "Mac16,1"], sections: [
+        "system": .init(durationMs: 12, items: [["macOS": "15.2", "sip": "enabled"]]),
+        "homebrew": .init(items: [["name": "wget", "type": "formula", "version": "1.2"], ["name": "wget", "type": "cask", "version": "3"]]),
+        "apps": .init(items: [
+            ["bundleID": "a.b", "path": "/Users/example/A / B.app", "version": "1"],
+            ["bundleID": "a.b / /Users", "path": "example/A", "version": "2"],
+            ["bundleID": "no.path", "version": "3"],
+        ], coverage: ["host"]),
+        "docker": .init(status: .complete),
+        "profiles": .init(status: .unavailable, error: "No helper"),
+        "agents": .init(status: .incomplete, error: "Timed out", items: [["agentID": "x", "path": "/p", "size": "1"]]),
+    ])
+    doc.note = "private note"
+    doc.capturedAt = Date(timeIntervalSince1970: 1_700_000_000)
+    let bytes = try doc.facts(home: "/Users/example")
+    var reversed = doc
+    for id in reversed.sections.keys { reversed.sections[id]?.items.reverse() }
+    #expect(try reversed.facts(home: "/Users/example") == bytes)
+
+    let root = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+    #expect(Array(root.keys) == ["smack"])
+    let smack = try #require(root["smack"] as? [String: Any])
+    #expect(smack["schemaVersion"] as? Int == 1)
+    #expect(smack["name"] as? String == "golden")
+    #expect(smack["capturedAt"] as? String == "2023-11-14T22:13:20Z")
+    let machine = try #require(smack["machine"] as? [String: String])
+    #expect(machine == ["model": "Mac16,1"])
+    #expect(smack["note"] == nil)
+    let sections = try #require(smack["sections"] as? [String: [String: Any]])
+    #expect(Set(sections.keys) == Set(doc.sections.keys))
+    #expect(sections["system"]?["status"] as? String == "complete")
+    #expect(sections["system"]?["durationMs"] == nil)
+    let system = try #require(sections["system"]?["items"] as? [String: String])
+    #expect(system == ["macOS": "15.2", "sip": "enabled"])
+    func items(_ id: String) throws -> [String: [String: [String: String]]] {
+        try #require(sections[id]?["items"] as? [String: [String: [String: String]]])
+    }
+    #expect(try items("homebrew") == ["wget": ["formula": ["version": "1.2"], "cask": ["version": "3"]]])
+    #expect(try items("apps") == [
+        "a.b": ["~/A / B.app": ["version": "1"]], "a.b / /Users": ["example/A": ["version": "2"]], "no.path": ["": ["version": "3"]],
+    ])
+    #expect(sections["apps"]?["coverage"] as? [String] == ["host"])
+    // Complete and empty, unavailable, and incomplete must not look alike.
+    #expect((sections["docker"]?["items"] as? [String: Any])?.isEmpty == true)
+    #expect(sections["profiles"]?["status"] as? String == "unavailable")
+    #expect(sections["profiles"]?["error"] as? String == "No helper")
+    #expect(sections["profiles"]?["items"] == nil)
+    #expect(sections["agents"]?["status"] as? String == "incomplete")
+    #expect(try items("agents") == ["x": ["/p": ["size": "1"]]])
+}
+
+@Test func baselineFactsFormatIsForExportOnly() throws {
+    var request = ControlRequest(op: "baseline")
+    request.action = "export"; request.base = "file.json"; request.format = "facts"
+    #expect(try ControlRequest.decode(JSONEncoder().encode(request)).format == "facts")
+    request.format = "yaml"
+    #expect(throws: ControlError.self) { try request.validate() }
+    request.format = "facts"; request.action = "diff"
+    #expect(throws: ControlError.self) { try request.validate() }
+    request = ControlRequest(op: "status"); request.format = "facts"
+    #expect(throws: ControlError.self) { try request.validate() }
+}
+
 @Test func baselineRequestValidationAndSettingsDefaults() throws {
     for action in ["create", "list", "diff", "export"] {
         var r = ControlRequest(op: "baseline")
@@ -157,6 +221,9 @@ private struct FixtureBaselineCollector: BaselineSectionCollector {
             response.metadata = ["drift": request.strict == true ? "true" : "false",
                                  "payload": "{\"sections\":{}}", "markdown": "# Baseline drift"]
         } else if request.action == "create" { response.metadata = ["path": "/tmp/fixture-baseline.json"] }
+        else if request.action == "export", request.base == "stored.json" {
+            response.metadata = ["payload": "{\"format\":\"\(request.format ?? "baseline")\"}"]
+        }
         else { response.error = .notFound }
         return response
     }
@@ -178,6 +245,18 @@ private struct FixtureBaselineCollector: BaselineSectionCollector {
     #expect(created.1.trimmingCharacters(in: .whitespacesAndNewlines) == "/tmp/fixture-baseline.json")
     #expect(await run(["export", "missing"]).0 == 1)
     #expect(await run(["diff", "--bad-flag", "value"]).0 == 1)
+    let facts = await run(["export", "stored.json", "--format", "facts"])
+    #expect(facts.0 == 0)
+    #expect(facts.1.contains("\"format\":\"facts\""))
+    #expect(await run(["export", "stored.json"]).1.contains("\"format\":\"baseline\""))
+    let file = root.appendingPathComponent("facts.json")
+    #expect(await run(["export", "stored.json", "--format", "facts", "-o", file.path]).0 == 0)
+    #expect(try String(contentsOf: file, encoding: .utf8) == "{\"format\":\"facts\"}")
+    #expect(await run(["diff", "--format", "facts"]).0 == 1)
+    #expect(await run(["list", "--format", "facts"]).0 == 1)
+    #expect(await run(["export", "stored.json", "--json", "--format", "facts"]).0 == 1)
+    let status = await CommandRunner.run(executable.path, ["status", "--format", "facts", "--socket", socket], timeout: 3, outputLimit: 65_536)
+    #expect(status.status == 2)
 }
 #endif
 

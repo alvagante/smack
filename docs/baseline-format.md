@@ -69,3 +69,35 @@ successful comparison time is persisted separately for each golden baseline. Dis
 `driftDetected` event details. Section counts accompany the event, in the Security group, so event
 alert rules can match it. Schedule checks never store their temporary capture. Failed checks retry
 on the next maintenance pass. Checks run with the existing maintenance cadence (about five minutes).
+
+## Facts
+
+`smack baseline export ID --format facts` prints a stored capture as JSON under one `smack` key, for
+configuration management. It captures nothing new.
+
+```json
+{
+  "smack": {
+    "capturedAt": "2026-12-11T09:00:00Z",
+    "machine": { "macOS": "27.2", "model": "Mac16,1" },
+    "name": "golden",
+    "schemaVersion": 1,
+    "sections": {
+      "homebrew": {
+        "items": { "wget": { "formula": { "pinned": "false", "tap": "homebrew/core", "version": "1.25.0" } } },
+        "status": "complete"
+      },
+      "profiles": { "error": "Privileged Helper is off", "status": "unavailable" }
+    }
+  }
+}
+```
+
+Items nest by the identity fields of the section table above, one level for each, so in Puppet the
+version is `$facts.dig('smack', 'sections', 'homebrew', 'items', 'wget', 'formula', 'version')`.
+`system` is a single item: its fields are directly under `items`. A missing identity value is an empty key.
+All values are strings. The note and section durations are left out.
+
+Check `status` before you act on a missing item: unless it is `complete`, the item is unknown, not absent.
+An `unavailable` section has no `items`. A section that was not captured is not listed.
+Capture only the sections you need: a large inventory makes a large fact.

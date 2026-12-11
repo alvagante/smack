@@ -293,7 +293,7 @@ extension AutomationSnapshot {
                 }
             case "export":
                 let doc = try await repository.load(request.base)
-                response.metadata = ["payload": String(decoding: try doc.encoded(), as: UTF8.self)]
+                response.metadata = ["payload": String(decoding: try request.format == "facts" ? doc.facts() : doc.encoded(), as: UTF8.self)]
             case "diff":
                 let base: BaselineDocument
                 if let path = request.base, path.contains("/") {

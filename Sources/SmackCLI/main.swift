@@ -27,11 +27,14 @@ private struct CLIInvocation {
         let json = args.contains("--json")
         args.removeAll { $0 == "--json" }
         var explicitFormat: CLIOutputFormat?
-        if let index = args.firstIndex(of: "--format") {
-            guard index + 1 < args.count, let format = CLIOutputFormat(rawValue: args[index + 1]) else { return usageError }
+        // Facts are a shape of the baseline export, built by the app, not a way to print records.
+        var facts = false
+        if let index = args.firstIndex(of: "--format"), index + 1 < args.count {
+            facts = baselineInvocation && args[index + 1] == "facts"
+            guard let format = facts ? .json : CLIOutputFormat(rawValue: args[index + 1]), !(facts && json) else { return usageError }
             explicitFormat = format
             args.removeSubrange(index...index + 1)
-        }
+        } else if args.contains("--format") { return usageError }
         guard !json || explicitFormat == nil || explicitFormat == .json else { return usageError }
         let format = explicitFormat ?? (json || isatty(STDOUT_FILENO) == 0 ? .json : .table)
         var paths = ControlSocket.paths()
@@ -39,7 +42,7 @@ private struct CLIInvocation {
             paths = [args[index + 1]]; args.removeSubrange(index...index + 1)
         }
         guard let op = args.first, ["baseline", "status", "ps", "apps", "ports", "devservers", "agents", "who", "events", "history", "startup", "posture", "alerts", "open"].contains(op) else {
-            fputs("Usage: smack <baseline|status|ps|apps|ports|devservers|agents|who|events|history|startup|posture|alerts|open> [--json | --format table|json|csv|tsv] [--socket path] [--limit N] [--port N]\n", stderr)
+            fputs("Usage: smack <baseline|status|ps|apps|ports|devservers|agents|who|events|history|startup|posture|alerts|open> [--json | --format table|json|csv|tsv] [--socket path] [--limit N] [--port N]\n       smack baseline export ID [--format facts] [-o FILE]\n", stderr)
             return usageError
         }
         args.removeFirst()
@@ -100,6 +103,7 @@ private struct CLIInvocation {
             default: return usageError
             }
         }
+        if facts { request.format = "facts" }
         if op == "baseline" {
             guard explicitFormat == nil || explicitFormat == .json || explicitFormat == .table else { return .exit(1) }
             if request.action == "diff", let base = request.base,
