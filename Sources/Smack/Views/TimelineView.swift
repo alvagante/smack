@@ -352,6 +352,9 @@ struct TimelineView: View {
                 Text(sourceName(event)).font(.caption.weight(.semibold))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
+                        if event.kind == .agentSessionEnded {
+                            Text("Footprint (estimate): \(SessionFootprint(details: event.details)?.summary ?? "Unavailable")")
+                        }
                         ForEach(event.details.keys.sorted(), id: \.self) { key in
                             VStack(alignment: .leading) {
                                 Text(key).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -674,6 +677,9 @@ struct TimelineView: View {
                 }.font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
+                        if event.kind == .agentSessionEnded {
+                            Text("Footprint (estimate): \(SessionFootprint(details: event.details)?.summary ?? "Unavailable")")
+                        }
                         ForEach(event.details.keys.sorted(), id: \.self) { key in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(key).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
