@@ -39,6 +39,9 @@ struct BatteryView: View {
     @ObservedObject var store: MonitorStore
     @StateObject private var model: BatteryHistoryModel
     @State private var range = BatteryRange.day
+    /// Sleep, wake and power events of the night window; nil until read.
+    @State private var nightEvents: [ActivityEvent]?
+    @State private var nightPrograms: [String] = []
     private let now: Date
 
     init(store: MonitorStore, model: BatteryHistoryModel = BatteryHistoryModel(), now: Date = Date()) {
@@ -75,6 +78,49 @@ struct BatteryView: View {
                 try? await Task.sleep(for: .seconds(300))
             }
         }
+        // Two bounded queries, once per visit: last night does not change while the page is open.
+        .task {
+            guard battery != nil, !Capabilities.isSandboxed, recordsSleep else { return }
+            let window = BatteryAnalysis.nightWindow(now: now)
+            let events = await store.activityFeed.events(from: window.lowerBound, to: window.upperBound,
+                kinds: [.systemSleep, .systemWake, .powerSourceChanged], search: "", limit: 500)
+            let span = BatteryAnalysis.nightSpan(events: events, window: window)
+            if let sleep = span.sleep, let wake = span.wake, store.settingsStore.settings.history.recordProcessHistory {
+                nightPrograms = await store.historicalData.historicalPrograms(from: sleep, to: wake)
+                    .filter { $0.cpuTotal > 0 }.sorted { $0.cpuTotal > $1.cpuTotal }.prefix(3).map(\.name)
+            }
+            guard !Task.isCancelled else { return }
+            nightEvents = events
+        }
+    }
+
+    private var recordsSleep: Bool {
+        let activity = store.settingsStore.settings.activity
+        return activity.recordActivity && activity.recordSystemEvents
+    }
+
+    private func overnightCard(_ history: BatteryHistory) -> some View {
+        MetricCard(title: "Last night", systemImage: "moon.zzz", color: .indigo) {
+            VStack(alignment: .leading, spacing: 4) {
+                if !recordsSleep {
+                    Text("Off: sleep and wake events are not recorded.").foregroundStyle(.secondary)
+                } else if let events = nightEvents {
+                    switch BatteryAnalysis.overnight(levels: history.levels ?? [], events: events, now: now) {
+                    case .unavailable(let reason):
+                        Text("Unavailable. \(reason)").foregroundStyle(.secondary)
+                    case .measured(let night):
+                        Text("\(Int(night.chargeLost.rounded()))% charge lost between \(night.start.formatted(date: .omitted, time: .shortened)) and \(night.end.formatted(date: .omitted, time: .shortened))")
+                        Text("Asleep \(Formatting.duration(night.asleep)), woke \(night.wakes) \(night.wakes == 1 ? "time" : "times")")
+                        Text("Active during the night: "
+                             + (!store.settingsStore.settings.history.recordProcessHistory ? "Off" : nightPrograms.isEmpty ? "none recorded" : nightPrograms.joined(separator: ", ")))
+                            .help("Programs with the most CPU time in samples between those times. Nothing is sampled during sleep, and this does not show what used the charge.")
+                    }
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .font(.callout)
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -86,7 +132,7 @@ struct BatteryView: View {
         } else if let error = model.history?.error {
             ContentUnavailableView("History Unavailable", systemImage: "chart.xyaxis.line", description: Text(error))
         } else if let history = model.history {
-            Text("Charge, charging habits, screen time and battery wear over the last weeks, read from the history macOS keeps for the Battery pane of System Settings. Smack does not record any of it.")
+            Text("Charge, charging habits, screen time and battery wear over the last weeks, read from the history macOS keeps for the Battery pane of System Settings. Smack does not record any of it; Last night adds Smack's own sleep events and process history.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ChartToolbar {
                 Picker("Range", selection: $range) {
@@ -94,6 +140,7 @@ struct BatteryView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
             }
+            overnightCard(history)
             BatteryHistoryContent(history: history, range: range, now: now)
             Text("Read from macOS PowerLog, an undocumented system database; retention and contents vary by macOS version. Level samples cover about 30 days, screen time about 14 days, temperature and power about 2 days."
                  + (history.stale ? " The most recent hours could not be read." : "")
