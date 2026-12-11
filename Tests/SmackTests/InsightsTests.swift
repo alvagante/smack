@@ -307,3 +307,32 @@ private func writer(_ name: String, pid: Int32, at time: Double, diskWrite: Doub
     await model.refreshDigestIfStale(sources: InsightsSources(settings: settings, supportsConnections: true), now: now.addingTimeInterval(1))
     #expect(model.digest?.newExternalPrograms == ["newtool"], "a source change bypasses the five-minute cache")
 }
+
+@Test func resourceInsightMarkerKindsFollowTheResource() {
+    let common: Set<ActivityEventKind> = [.systemSleep, .systemWake, .powerSourceChanged, .alertFired]
+    #expect(InsightResource.cpu.markerKinds == common.union([.thermalPressureChanged]))
+    #expect(InsightResource.memory.markerKinds == common.union([.memoryPressureChanged]))
+    #expect(InsightResource.network.markerKinds == common.union([.networkInterfaceUp, .networkInterfaceDown, .networkAddressChanged]))
+    #expect(InsightResource.disk.markerKinds == common.union([.volumeMounted, .volumeUnmounted]))
+    #expect(InsightResource.gpu.markerKinds == common)
+}
+
+@Test @MainActor func resourceInsightMarkersQueryOnlyHistoryRangesWithTheSettingOnAndAreCapped() async {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    var queries: [(Date, Date, Set<ActivityEventKind>)] = []
+    let stored = (0..<(HistoryViewModel.markerLimit + 10)).map { obsEvent(.systemSleep, at: now.timeIntervalSince1970 - Double($0), subject: "s\($0)") }
+    func load(hours: Double?, enabled: Bool) async -> [ActivityEvent] {
+        await ResourceInsightViewModel.loadMarkers(for: .cpu, hours: hours, enabled: enabled, now: now) { from, to, kinds in
+            queries.append((from, to, kinds))
+            return stored
+        }
+    }
+    #expect(await load(hours: nil, enabled: true).isEmpty)
+    #expect(await load(hours: 1, enabled: false).isEmpty)
+    #expect(queries.isEmpty)
+    #expect(await load(hours: 1, enabled: true).count == HistoryViewModel.markerLimit)
+    #expect(queries.count == 1)
+    #expect(queries.first?.0 == now.addingTimeInterval(-3600))
+    #expect(queries.first?.1 == now)
+    #expect(queries.first?.2 == InsightResource.cpu.markerKinds)
+}

@@ -40,6 +40,15 @@ final class ResourceInsightViewModel: ObservableObject {
     @Published var sort = InsightSort.resource
     /// End of the loaded history range; fixed at load so the time axis does not drift between redraws.
     @Published var historyEnd: Date?
+    /// Event Markers of the loaded history range; empty on the live range or with the Setting off.
+    @Published var markers: [ActivityEvent] = []
+
+    /// One bounded query, and none on the live range or with Show events on charts off.
+    static func loadMarkers(for resource: InsightResource, hours: Double?, enabled: Bool, now: Date,
+                            load: (Date, Date, Set<ActivityEventKind>) async -> [ActivityEvent]) async -> [ActivityEvent] {
+        guard enabled, let hours else { return [] }
+        return HistoryViewModel.selectMarkers(await load(now.addingTimeInterval(-hours * 3600), now, resource.markerKinds))
+    }
 }
 
 /// Row order on the CPU page. Energy has no history, so it falls back to CPU on 1h, 24h and 7d.
@@ -155,6 +164,7 @@ struct ResourceInsightView: View {
     }
 
     private var profile: InsightProfile { resource.profile }
+    private var showsMarkers: Bool { store.settingsStore.settings.activity.showEventsOnCharts }
     private var series: [InsightSeries] { resource.series(live: model.range == .live) }
     var hasProcessList: Bool { resource != .network || !Capabilities.isSandboxed }
     /// Network and GPU rows are always live: their per-process figures are never stored.
@@ -189,7 +199,7 @@ struct ResourceInsightView: View {
                 .padding([.horizontal, .bottom], MonitorStyle.inset)
             }
         }
-        .task(id: "\(resource.id)-\(model.range.rawValue)") { await reload() }
+        .task(id: "\(resource.id)-\(model.range.rawValue)-\(showsMarkers)") { await reload() }
         .onChange(of: resource) {
             model.showAll = false
             model.sort = .resource
@@ -412,6 +422,8 @@ struct ResourceInsightView: View {
         let format = lines.first?.series.format ?? Formatting.percent
         let percentScale = profile.chartScale != .absolute
         let bands = pressureBands
+        let domain = chartDomain
+        let markers = model.range == .live ? [] : model.markers.filter { domain.contains($0.timestamp) }
         return Chart {
             ForEach(bands) { band in
                 RectangleMark(xStart: .value("Start", band.start), xEnd: .value("End", band.end))
@@ -428,11 +440,16 @@ struct ResourceInsightView: View {
                     }
                 }
             }
+            ForEach(markers) { event in
+                RuleMark(x: .value("Event", event.timestamp))
+                    .foregroundStyle(event.markerColor.opacity(0.55))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 2]))
+            }
             if let selected = model.selectedDate {
                 RuleMark(x: .value("Selected", selected))
                     .foregroundStyle(.secondary.opacity(0.5))
                     .annotation(position: .top, alignment: .center, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        readout(at: selected, lines: lines)
+                        readout(at: selected, lines: lines, markers: markers)
                     }
             }
         }
@@ -478,10 +495,17 @@ struct ResourceInsightView: View {
         timeDomain(live: model.range == .live) ?? Date().addingTimeInterval(-60)...Date()
     }
 
-    private func readout(at date: Date, lines: [InsightLine]) -> some View {
+    private func readout(at date: Date, lines: [InsightLine], markers: [ActivityEvent]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(date, format: (model.range.hours ?? 0) > 24 ? .dateTime.weekday().hour().minute() : .dateTime.hour().minute().second())
                 .foregroundStyle(.secondary)
+            let tolerance = (model.range.hours ?? 0) * 60
+            if let event = markers.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) }),
+               abs(event.timestamp.timeIntervalSince(date)) <= tolerance {
+                Label("\(event.kind.title): \(event.subject) at \(event.timestamp.formatted(date: .omitted, time: .standard))", systemImage: event.kind.systemImage)
+                    .foregroundStyle(event.markerColor)
+                    .lineLimit(1)
+            }
             ForEach(lines) { line in
                 HStack(spacing: 4) {
                     Circle().fill(line.series.color).frame(width: 6, height: 6)
@@ -928,6 +952,7 @@ struct ResourceInsightView: View {
     private func reload() async {
         model.selectedDate = nil
         model.rowHistory = [:]
+        model.markers = []
         guard let hours = model.range.hours else {
             model.loading = false
             return
@@ -941,6 +966,11 @@ struct ResourceInsightView: View {
         }
         guard !Task.isCancelled else { return }
         model.points = result
+        let markers = await ResourceInsightViewModel.loadMarkers(for: resource, hours: hours, enabled: showsMarkers, now: model.historyEnd ?? Date()) {
+            await store.activityFeed.events(from: $0, to: $1, kinds: $2, search: "", limit: HistoryViewModel.eventLimit)
+        }
+        guard !Task.isCancelled else { return }
+        model.markers = markers
         if hasProcessList, !usesLiveProcessRows { model.programs = await store.historicalData.historicalPrograms(hours: hours) }
     }
 

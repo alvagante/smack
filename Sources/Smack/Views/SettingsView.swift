@@ -298,7 +298,7 @@ struct SettingsView: View {
         titleBarSection
         Section("Charts") {
             Toggle(isOn: binding(\.activity.showEventsOnCharts)) {
-                SettingsLabel("Show events on history charts", help: "Draws event markers on the history graphs. Display only; does not change what is recorded.")
+                SettingsLabel("Show events on history charts", help: "Draws event markers on the history graphs and Resource Insight history ranges. Display only; does not change what is recorded.")
             }
         }
         Section("Session Timeline") {

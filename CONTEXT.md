@@ -282,7 +282,7 @@ The origin of a Timeline entry: Smack, the unified log, a diagnostic report, or 
 The earliest and latest timestamps observed for a Timeline Source. A sampled log file can have unobserved records and gaps; inferred years and unavailable timestamps are labelled.
 
 **Event Marker**:
-An Activity Event drawn on a History chart.
+An Activity Event drawn on a History or Resource Insight chart.
 _Avoid_: Annotation
 
 **Change Window**:

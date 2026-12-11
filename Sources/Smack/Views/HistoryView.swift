@@ -9,6 +9,17 @@ enum ProgramSort: String, CaseIterable {
     case wakeups = "Wakeups"
 }
 
+extension ActivityEvent {
+    /// Color of this event's Event Marker.
+    var markerColor: Color {
+        switch severity {
+        case .warning: .red
+        case .notice: .orange
+        case .info: .secondary
+        }
+    }
+}
+
 @MainActor
 final class HistoryViewModel: ObservableObject {
     static let pointLimit = 720
@@ -556,14 +567,6 @@ struct HistoryView: View {
         return model.markers.filter { $0.timestamp >= first && $0.timestamp <= last }
     }
 
-    private func markerColor(_ event: ActivityEvent) -> Color {
-        switch event.severity {
-        case .warning: .red
-        case .notice: .orange
-        case .info: .secondary
-        }
-    }
-
     private var chart: some View {
         let series = series
         let markers = visibleMarkers(series)
@@ -582,7 +585,7 @@ struct HistoryView: View {
             }
             ForEach(markers) { event in
                 RuleMark(x: .value("Event", event.timestamp))
-                    .foregroundStyle(markerColor(event).opacity(0.45))
+                    .foregroundStyle(event.markerColor.opacity(0.45))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [2, 3]))
             }
             ForEach(series) { line in
@@ -705,7 +708,7 @@ struct HistoryView: View {
                 .foregroundStyle(.secondary)
             if let event = nearestMarker(to: date, in: markers) {
                 Label("\(event.kind.title): \(event.subject) at \(event.timestamp.formatted(date: .omitted, time: .standard))", systemImage: event.kind.systemImage)
-                    .foregroundStyle(markerColor(event))
+                    .foregroundStyle(event.markerColor)
                     .lineLimit(1)
             }
             ForEach(series) { line in
