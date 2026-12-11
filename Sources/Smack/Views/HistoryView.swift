@@ -36,6 +36,12 @@ final class HistoryViewModel: ObservableObject {
     /// Window being dragged, drawn as a highlight until the drag ends.
     @Published var dragRange: ClosedRange<Date>?
     @Published var showPeaks = true
+    /// Compare with previous: view state, not a Setting, so it costs one query only while switched on.
+    @Published var compare = false
+    /// System samples of the window before the loaded one, at their own timestamps.
+    @Published var previousPoints: [SystemMetric: [HistoricalPoint]] = [:]
+    /// The window `systemPoints` was loaded for.
+    @Published var loadedWindow: ClosedRange<Date>?
     /// Whether event markers are drawn; mirrors `CollectionSettings.activity.showEventsOnCharts`.
     @Published var showEvents = true
     /// At most `markerLimit` events for the selected range, already prioritized.
@@ -80,7 +86,7 @@ final class HistoryViewModel: ObservableObject {
         let subject = summedPrograms.map { "sum:\($0.joined(separator: "\u{1e}"))" }
             ?? "\(selectedProgram ?? "system")-\(selectedInstance ?? "all")"
         let markers = markerNames.sorted().joined(separator: "\u{1e}") + "|" + markerIDs.sorted().joined(separator: "\u{1e}")
-        return "\(subject)-\(hours)-\(window)-\(markers)"
+        return "\(subject)-\(hours)-\(window)-\(markers)-\(compare)"
     }
 
     /// Narrower drags are treated as clicks.
@@ -339,6 +345,7 @@ struct HistoryView: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
                         chart.frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
+                        comparisonStrip
                         if showsProgramList, let attribution = model.attribution {
                             SpikeAttributionStrip(attribution: attribution, processHistory: store.settingsStore.settings.history.recordProcessHistory) { model.select(program: $0) }
                         }
@@ -438,6 +445,11 @@ struct HistoryView: View {
                 .help("Draw dashed peak lines; the hover readout always shows average and peak.")
             Toggle("Events", isOn: eventsBinding).toggleStyle(.checkbox).controlSize(.small)
                 .help("Draw vertical markers for activity events such as listeners, startup changes and pressure warnings. At most \(HistoryViewModel.markerLimit) are shown, preferring warnings.")
+            if !model.plotsProcesses {
+                Toggle("Compare with previous", isOn: $model.compare).toggleStyle(.checkbox).controlSize(.small)
+                    .disabled(model.zoom != nil)
+                    .help("Overlay the period of the same length just before this one as a dashed line, with the change in average and peak. System metrics only; not while zoomed. One more history query.")
+            }
             Image(systemName: "info.circle").foregroundStyle(.secondary)
                 .contentShape(Rectangle())
                 .hoverHint(chartHint)
@@ -552,11 +564,62 @@ struct HistoryView: View {
         let normalized = metrics.count > 1
         return metrics.map { metric in
             let points = points[metric] ?? []
-            let scale = metric.scale(for: points, peaks: model.showPeaks)
+            // The overlay shares the scale, so a higher previous period is not clipped.
+            let scale = metric.scale(for: points + overlayPoints(metric), peaks: model.showPeaks)
             return HistorySeries(id: metric.title, color: metric.color, points: points, minimumGap: M.minimumGap, ticks: metric.axisTicks, format: metric.format) {
                 normalized ? min(100, $0 * scale) : $0
             }
         }
+    }
+
+    private var comparing: Bool {
+        model.compare && !model.plotsProcesses && model.zoom == nil && comparisonUnavailable == nil
+    }
+
+    private var comparisonUnavailable: String? {
+        PeriodComparison.unavailableReason(hours: model.hours, retentionDays: store.settingsStore.settings.history.retentionDays)
+    }
+
+    private func overlayPoints<M>(_ metric: M) -> [HistoricalPoint] {
+        guard comparing, let metric = metric as? SystemMetric else { return [] }
+        return model.previousPoints[metric] ?? []
+    }
+
+    /// The previous period moved forward onto the current time axis.
+    private var previousSeries: [HistorySeries] {
+        guard comparing, let window = model.loadedWindow else { return [] }
+        let length = window.upperBound.timeIntervalSince(window.lowerBound)
+        return SystemMetric.allCases.filter { model.enabledMetrics.contains($0) }.map { metric in
+            let previous = model.previousPoints[metric] ?? []
+            let scale = metric.scale(for: (model.systemPoints[metric] ?? []) + previous, peaks: model.showPeaks)
+            let shifted = previous.map { HistoricalPoint(timestamp: $0.timestamp.addingTimeInterval(length), average: $0.average, peak: $0.peak) }
+            return HistorySeries(id: "\(metric.title) previous", color: metric.color, points: shifted, minimumGap: SystemMetric.minimumGap, format: metric.format) {
+                normalized ? min(100, $0 * scale) : $0
+            }
+        }
+    }
+
+    @ViewBuilder private var comparisonStrip: some View {
+        if model.compare, !model.plotsProcesses, model.zoom == nil {
+            if let reason = comparisonUnavailable {
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            } else if let window = model.loadedWindow {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(SystemMetric.allCases.filter { model.enabledMetrics.contains($0) }) { metric in
+                        let summary = PeriodComparison.summary(current: model.systemPoints[metric] ?? [], previous: model.previousPoints[metric] ?? [],
+                                                               window: window, minimumGap: SystemMetric.minimumGap)
+                        Text("\(metric.title): average \(comparisonText(summary.previousAverage, summary.currentAverage, summary.averageChange, metric.format)), peak \(comparisonText(summary.previousPeak, summary.currentPeak, summary.peakChange, metric.format)). Samples cover \(Int((summary.currentCoverage * 100).rounded()))% now, \(Int((summary.previousCoverage * 100).rounded()))% before.")
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+        }
+    }
+
+    private func comparisonText(_ previous: Double?, _ current: Double?, _ change: Double?, _ format: (Double) -> String) -> String {
+        let values = "\(previous.map(format) ?? "Unavailable") to \(current.map(format) ?? "Unavailable")"
+        guard let change else { return values }
+        return values + " (\(change >= 0 ? "+" : "")\(Int(change.rounded()))%)"
     }
 
     /// Markers inside the plotted time span only, so events outside the range never stretch the chart domain.
@@ -569,6 +632,7 @@ struct HistoryView: View {
 
     private var chart: some View {
         let series = series
+        let previous = previousSeries
         let markers = visibleMarkers(series)
         let format = series.first?.format ?? { Formatting.percent($0) }
         let domain = xDomain(series)
@@ -600,6 +664,13 @@ struct HistoryView: View {
                             .foregroundStyle(line.color.opacity(0.6))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [3]))
                     }
+                }
+            }
+            ForEach(previous) { line in
+                ForEach(line.samples) { sample in
+                    LineMark(x: .value("Time", sample.timestamp), y: .value("Value", sample.plotted), series: .value("Series", "\(line.id)#\(sample.segment)"))
+                        .foregroundStyle(line.color.opacity(0.55))
+                        .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [6, 4]))
                 }
             }
             if model.dragRange == nil, let selectedDate = model.selectedDate {
@@ -641,7 +712,7 @@ struct HistoryView: View {
                     }
             }
         }
-        .chartYScale(domain: 0...yUpperBound(series))
+        .chartYScale(domain: 0...yUpperBound(series + previous))
         .chartYAxis {
             if !normalized, let ticks = series.first?.ticks {
                 AxisMarks(values: ticks) { value in
@@ -826,6 +897,16 @@ struct HistoryView: View {
                 result[metric] = HistoricalPoint.downsampled(await store.historicalData.systemHistory(metric, from: window.lowerBound, to: window.upperBound), limit: limit)
             }
             model.systemPoints = result
+            model.loadedWindow = window
+            var previous: [SystemMetric: [HistoricalPoint]] = [:]
+            if comparing {
+                let before = PeriodComparison.previous(of: window)
+                for metric in SystemMetric.allCases {
+                    previous[metric] = HistoricalPoint.downsampled(await store.historicalData.systemHistory(metric, from: before.lowerBound, to: before.upperBound), limit: limit)
+                }
+            }
+            guard !Task.isCancelled else { return }
+            model.previousPoints = previous
         }
     }
 
