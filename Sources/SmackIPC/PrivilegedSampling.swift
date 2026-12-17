@@ -2,7 +2,8 @@ import Foundation
 
 /// Names shared by the app and its privileged helper.
 public enum SmackIPC {
-    public static let helperProtocolVersion = 3
+    /// 4: `ProcessRecord.cpuTimeNanoseconds` is in nanoseconds; earlier helpers sent Mach ticks.
+    public static let helperProtocolVersion = 4
     public static let appBundleIdentifier = "it.lab42.smack"
     public static let helperIdentifier = "it.lab42.smack.helper"
     public static let machServiceName = helperIdentifier
@@ -116,6 +117,17 @@ public struct ProcessSnapshotPayload: Codable, Sendable, Equatable {
         self.timestamp = timestamp
         self.records = records
         self.helperProtocolVersion = helperProtocolVersion
+    }
+
+    /// Records with CPU time in nanoseconds. A helper older than protocol 4, still installed or still running after
+    /// an app update, sends Mach ticks; it runs on the same Mac, so the app's timebase converts them.
+    public var recordsInNanoseconds: [ProcessRecord] {
+        guard (helperProtocolVersion ?? 1) < 4 else { return records }
+        return records.map { record in
+            var record = record
+            record.cpuTimeNanoseconds = ProcessSampling.machTicksToNanoseconds(record.cpuTimeNanoseconds)
+            return record
+        }
     }
 }
 

@@ -44,7 +44,7 @@ private func payload(_ timestamp: Double, cpu: UInt64, bytes: UInt64) -> Process
                       userID: 501, name: "ordered", executablePath: nil,
                       cpuTimeNanoseconds: cpu, physicalFootprint: 1024,
                       bytesRead: bytes, bytesWritten: bytes, energyNanojoules: cpu, threadCount: 1)
-    ])
+    ], helperProtocolVersion: SmackIPC.helperProtocolVersion)
 }
 
 @Test func delayedAndDuplicateRepliesDoNotRewindRateCounters() async throws {

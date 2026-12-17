@@ -36,7 +36,7 @@ actor ProcessSnapshotService: ProcessMetricsCollecting {
                 guard !Task.isCancelled else { return nil }
                 privilegedBuilder.updateApplicationMetadata(metadata)
             }
-            snapshot = privilegedBuilder.build(records: payload.records, timestamp: payload.timestamp, metadata: metadata)
+            snapshot = privilegedBuilder.build(records: payload.recordsInNanoseconds, timestamp: payload.timestamp, metadata: metadata)
         } else {
             guard !Task.isCancelled,
                   let localSnapshot = await local.collectProcessSnapshot(includePrivileged: false),

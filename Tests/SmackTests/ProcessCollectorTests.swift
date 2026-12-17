@@ -60,6 +60,21 @@ import Testing
     #expect(ProcessSampling.machTicksToNanoseconds(UInt64.max, numer: 125, denom: 3) == UInt64.max)
 }
 
+@Test func helperPayloadsBeforeProtocolFourAreConvertedFromMachTicks() {
+    let record = ProcessRecord(
+        pid: 1, parentPID: 0, startTime: Date(timeIntervalSince1970: 1), userID: 0, name: "launchd",
+        executablePath: nil, cpuTimeNanoseconds: 3_000_000, physicalFootprint: 0, bytesRead: 0, bytesWritten: 0,
+        energyNanojoules: nil, threadCount: 1
+    )
+    let ticks = ProcessSampling.machTicksToNanoseconds(3_000_000)
+    for version in [nil, 1, 3] {
+        let old = ProcessSnapshotPayload(timestamp: Date(), records: [record], helperProtocolVersion: version)
+        #expect(old.recordsInNanoseconds.map(\.cpuTimeNanoseconds) == [ticks])
+    }
+    let current = ProcessSnapshotPayload(timestamp: Date(), records: [record], helperProtocolVersion: SmackIPC.helperProtocolVersion)
+    #expect(current.recordsInNanoseconds.map(\.cpuTimeNanoseconds) == [3_000_000])
+}
+
 /// The sampled CPU time of this process must agree with getrusage, which reports real time units; raw Mach ticks
 /// on Apple silicon are 41.67 times smaller.
 @Test func sampledCPUTimeMatchesGetrusage() throws {
