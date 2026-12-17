@@ -427,7 +427,9 @@ struct ProcessHistoryRow: Sendable {
     /// next row; after its last row, or more than `gap` without one, the instance stops counting.
     /// Peaks are exact for full-resolution rows and an upper bound for one-minute rows.
     static func summed(_ rows: [ProcessHistoryRow], gap: TimeInterval) -> [ProcessMetric: [HistoricalPoint]] {
-        let rows = rows.sorted { $0.timestamp < $1.timestamp }
+        // Rows usually come from SQLite already in timestamp order; checking is O(n), sorting again is not.
+        let isOrdered = zip(rows, rows.dropFirst()).allSatisfy { $0.timestamp <= $1.timestamp }
+        let rows = isOrdered ? rows : rows.sorted { $0.timestamp < $1.timestamp }
         var endsRun = [Bool](repeating: true, count: rows.count)
         var previousIndex: [Int64: Int] = [:]
         for (index, row) in rows.enumerated() {

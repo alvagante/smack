@@ -689,3 +689,79 @@ private func scalar(_ url: URL, _ sql: String) -> Int {
     #expect(try await repository.usedStorageBytes() <= limit)
     #expect(try await repository.integerQuery("PRAGMA freelist_count") > 0)
 }
+
+/// The export reads all processes in one query; every metric must still carry the values `processSeries` returns,
+/// for full-resolution rows and one-minute rows alike.
+@Test func exportMatchesProcessSeriesForSamplesAndMinutes() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
+    let now = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970 / 60) * 60 + 1)
+    let old = now.addingTimeInterval(-25 * 3_600)
+    try await repository.save(processes: makeProcessSnapshot(timestamp: old, cpu: 10, memory: 1_000, diskRead: 1, diskWrite: 2))
+    try await repository.save(processes: makeProcessSnapshot(timestamp: old.addingTimeInterval(10), cpu: 30, memory: 3_000, diskRead: 3, diskWrite: 6))
+    try await repository.save(processes: makeProcessSnapshot(timestamp: now, cpu: 50, memory: 5_000, diskRead: 5, diskWrite: 7))
+    try await repository.maintain(settings: CollectionSettings())
+
+    let output = directory.appendingPathComponent("export.json")
+    try await repository.export(to: output, format: .json)
+    let exported = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: output)) as? [[String: Any]])
+        .filter { $0["kind"] as? String == "process" }
+    #expect(exported.count == 2 * ProcessMetric.allCases.count)
+    for metric in ProcessMetric.allCases {
+        let series = try await repository.processSeries(processID: "42-1234.0", metric: metric, from: .distantPast)
+        let rows = exported.filter { $0["metric"] as? String == metric.rawValue }
+            .sorted { ($0["timestamp"] as? Double ?? 0) < ($1["timestamp"] as? Double ?? 0) }
+        #expect(series.count == 2)
+        #expect(rows.map { $0["average"] as? Double } == series.map(\.average), "\(metric)")
+        #expect(rows.map { $0["peak"] as? Double } == series.map(\.peak), "\(metric)")
+        #expect(rows.allSatisfy { $0["processName"] as? String == "Example" })
+    }
+}
+
+@Test func exportEscapesCSVFieldsAndOrdersByTimestamp() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("export.sqlite"))
+    try await repository.save(processes: obsSnapshot([obsProcess(42, name: "Worker, \"A\"\n1", cpu: 10)], at: 1_760_000_020))
+    try await repository.save(processes: obsSnapshot([obsProcess(43, name: "=SUM(1,2)", cpu: 5)], at: 1_760_000_010))
+
+    let csvURL = directory.appendingPathComponent("out.csv")
+    try await repository.export(to: csvURL, format: .csv)
+    let csv = try String(contentsOf: csvURL, encoding: .utf8)
+    #expect(csv.contains("\"'=SUM(1,2)\""))
+    #expect(csv.contains("\"Worker, \"\"A\"\"\n1\""))
+    let first = try #require(csv.range(of: "1760000010.0")?.lowerBound)
+    let second = try #require(csv.range(of: "1760000020.0")?.lowerBound)
+    #expect(first < second)
+}
+
+@Test func summedGivesTheSameSeriesForSortedAndUnsortedRows() {
+    func row(_ key: Int64, _ time: Double, _ cpu: Double) -> ProcessHistoryRow {
+        ProcessHistoryRow(processKey: key, timestamp: time, averages: SIMD8(cpu, 0, 0, 0, 0, 0, 0, 0), peaks: SIMD8(cpu, 0, 0, 0, 0, 0, 0, 0))
+    }
+    let rows = [row(1, 10, 10), row(2, 10, 20), row(1, 20, 15)]
+    let sorted = ProcessHistoryRow.summed(rows, gap: 60)
+    let unsorted = ProcessHistoryRow.summed([rows[2], rows[0], rows[1]], gap: 60)
+    #expect(sorted[.cpuUsage]?.map(\.average) == [30, 15])
+    #expect(unsorted[.cpuUsage]?.map(\.average) == sorted[.cpuUsage]?.map(\.average))
+}
+
+@Test func exitedIdleProcessKeepsItsLastSightingAsLastSeen() async throws {
+    let directory = try makeTemporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("idle-last-seen.sqlite"))
+    let start = Date(timeIntervalSince1970: 1_760_000_000)
+    let idle = { (time: Date) in makeProcessSnapshot(timestamp: time, cpu: 0, memory: 1_000, diskRead: 0, diskWrite: 0) }
+
+    try await repository.save(processes: idle(start))
+    try await repository.save(processes: idle(start.addingTimeInterval(10)))
+    let heartbeat = start.addingTimeInterval(HistoryRepository.processHeartbeatInterval + 5)
+    try await repository.save(processes: idle(heartbeat))
+    #expect(try await repository.programs(from: .distantPast).first?.lastSeen == heartbeat)
+
+    let lastSighting = heartbeat.addingTimeInterval(10)
+    try await repository.save(processes: idle(lastSighting))
+    try await repository.save(processes: ProcessSnapshot(timestamp: heartbeat.addingTimeInterval(20), applications: [], backgroundProcesses: []))
+    #expect(try await repository.programs(from: .distantPast).first?.lastSeen == lastSighting)
+}
