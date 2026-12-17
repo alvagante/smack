@@ -6,10 +6,11 @@ import Foundation
 /// contents or process memory.
 public enum InventorySampling {
     private struct Budget {
-        let deadline = Date().addingTimeInterval(2)
+        // Monotonic, so a wall-clock change cannot stretch or cut the two-second budget.
+        let deadline = ProcessInfo.processInfo.systemUptime + 2
 
         var canContinue: Bool {
-            !Task.isCancelled && Date() < deadline
+            !Task.isCancelled && ProcessInfo.processInfo.systemUptime < deadline
         }
     }
 

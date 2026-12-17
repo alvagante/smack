@@ -82,6 +82,8 @@ final class SystemCollector: SystemMetricsCollecting {
     private var rawNetworkCounters: [String: RawNetworkCounters] = [:]
     private var networkTimestamp: TimeInterval?
     private var diskCounters: [UInt64: DiskCounters] = [:]
+    /// Names by registry entry ID: finding one walks the IORegistry, and a disk keeps its name while attached.
+    private var diskNames: [UInt64: String] = [:]
     private var diskTimestamp: TimeInterval?
     /// Cached `IOAccelerator` service, so steady-state sampling is one property read and no enumeration.
     private var acceleratorService: io_service_t = 0
@@ -383,8 +385,7 @@ final class SystemCollector: SystemMetricsCollecting {
             )
         }
 
-        var pageSize = vm_size_t()
-        guard host_page_size(mach_host_self(), &pageSize) == KERN_SUCCESS, pageSize > 0 else {
+        guard Self.pageSize > 0 else {
             return MemorySample(
                 totalBytes: total,
                 usedBytes: 0,
@@ -397,7 +398,7 @@ final class SystemCollector: SystemMetricsCollecting {
             )
         }
 
-        let scale = UInt64(pageSize)
+        let scale = Self.pageSize
         let internalPages = UInt64(info.internal_page_count)
         let purgeablePages = UInt64(info.purgeable_count)
         let app = (internalPages >= purgeablePages ? internalPages - purgeablePages : 0) &* scale
@@ -539,7 +540,7 @@ final class SystemCollector: SystemMetricsCollecting {
 
             var identifier = UInt64()
             guard IORegistryEntryGetRegistryEntryID(service, &identifier) == KERN_SUCCESS else { continue }
-            names[identifier] = diskName(for: service, identifier: identifier)
+            names[identifier] = diskNames[identifier] ?? diskName(for: service, identifier: identifier)
             current[identifier] = DiskCounters(read: read, written: written)
         }
 
@@ -558,6 +559,7 @@ final class SystemCollector: SystemMetricsCollecting {
             )
         }
         diskCounters = current
+        diskNames = names
         diskTimestamp = now
         return samples
     }
@@ -610,8 +612,17 @@ final class SystemCollector: SystemMetricsCollecting {
         return value.takeRetainedValue() as? String
     }
 
+    private static let pageSize: UInt64 = {
+        var size = vm_size_t()
+        guard host_page_size(mach_host_self(), &size) == KERN_SUCCESS else { return 0 }
+        return UInt64(size)
+    }()
+
+    private static let volumeKeys: [URLResourceKey] = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+    private static let volumeKeySet = Set(volumeKeys)
+
     private func collectVolumes() -> [VolumeSample] {
-        let keys: [URLResourceKey] = [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+        let keys = Self.volumeKeys
         guard let urls = FileManager.default.mountedVolumeURLs(
             includingResourceValuesForKeys: keys,
             options: [.skipHiddenVolumes]
@@ -620,7 +631,7 @@ final class SystemCollector: SystemMetricsCollecting {
         var mountPaths = Set<String>()
         return urls.compactMap { url in
             guard mountPaths.insert(url.path).inserted,
-                  let values = try? url.resourceValues(forKeys: Set(keys)),
+                  let values = try? url.resourceValues(forKeys: Self.volumeKeySet),
                   let total = values.volumeTotalCapacity, total > 0,
                   let available = values.volumeAvailableCapacity, available >= 0 else { return nil }
             let path = url.path

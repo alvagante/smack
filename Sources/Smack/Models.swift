@@ -169,25 +169,51 @@ struct ApplicationMetrics: Identifiable, Sendable {
     var name: String
     var bundleIdentifier: String?
     var executablePath: String?
-    var processes: [ProcessMetrics]
+    /// Totals are summed when the processes change, not on every read: views and sorts read them many times per
+    /// refresh. Assign the whole array, rather than mutating processes one by one, to sum once.
+    var processes: [ProcessMetrics] { didSet { sumTotals() } }
 
-    var networkThroughput: ProcessNetworkThroughput? {
-        let values = processes.compactMap(\.networkThroughput)
-        guard !values.isEmpty else { return nil }
-        return ProcessNetworkThroughput(
-            receiveRate: values.reduce(0) { $0 + $1.receiveRate },
-            sendRate: values.reduce(0) { $0 + $1.sendRate }
-        )
+    private(set) var cpuUsage = 0.0
+    private(set) var memoryBytes: UInt64 = 0
+    private(set) var diskReadRate = 0.0
+    private(set) var diskWriteRate = 0.0
+    private(set) var wakeupsPerSecond = 0.0
+    private(set) var energyImpact: Double?
+    private(set) var networkThroughput: ProcessNetworkThroughput?
+
+    init(id: String, name: String, bundleIdentifier: String? = nil, executablePath: String? = nil, processes: [ProcessMetrics]) {
+        self.id = id
+        self.name = name
+        self.bundleIdentifier = bundleIdentifier
+        self.executablePath = executablePath
+        self.processes = processes
+        sumTotals()
     }
 
-    var cpuUsage: Double { processes.reduce(0) { $0 + $1.cpuUsage } }
-    var memoryBytes: UInt64 { processes.reduce(UInt64(0)) { $0 &+ $1.memoryBytes } }
-    var diskReadRate: Double { processes.reduce(0) { $0 + $1.diskReadRate } }
-    var diskWriteRate: Double { processes.reduce(0) { $0 + $1.diskWriteRate } }
-    var wakeupsPerSecond: Double { processes.reduce(0) { $0 + $1.wakeupsPerSecond } }
-    var energyImpact: Double? {
-        let values = processes.compactMap(\.energyImpact)
-        return values.isEmpty ? nil : values.reduce(0, +)
+    private mutating func sumTotals() {
+        var cpu = 0.0, memory: UInt64 = 0, diskRead = 0.0, diskWrite = 0.0, wakeups = 0.0
+        var energy: Double?, network: ProcessNetworkThroughput?
+        for process in processes {
+            cpu += process.cpuUsage
+            memory &+= process.memoryBytes
+            diskRead += process.diskReadRate
+            diskWrite += process.diskWriteRate
+            wakeups += process.wakeupsPerSecond
+            if let value = process.energyImpact { energy = (energy ?? 0) + value }
+            if let value = process.networkThroughput {
+                network = ProcessNetworkThroughput(
+                    receiveRate: (network?.receiveRate ?? 0) + value.receiveRate,
+                    sendRate: (network?.sendRate ?? 0) + value.sendRate
+                )
+            }
+        }
+        cpuUsage = cpu
+        memoryBytes = memory
+        diskReadRate = diskRead
+        diskWriteRate = diskWrite
+        wakeupsPerSecond = wakeups
+        energyImpact = energy
+        networkThroughput = network
     }
 }
 
@@ -525,7 +551,12 @@ extension HistoricalPoint {
 
     /// Segment number for each point; it increases after every collection gap so charts can break the line there.
     static func segments(_ points: [HistoricalPoint], minimumGap: TimeInterval = 0) -> [Int] {
-        guard let threshold = gapThreshold(points, minimum: minimumGap) else { return Array(repeating: 0, count: points.count) }
+        segments(points, threshold: gapThreshold(points, minimum: minimumGap))
+    }
+
+    /// `segments(_:minimumGap:)` with the threshold already computed, for callers that also keep it.
+    static func segments(_ points: [HistoricalPoint], threshold: TimeInterval?) -> [Int] {
+        guard let threshold else { return Array(repeating: 0, count: points.count) }
         var segment = 0
         return points.indices.map { index in
             if index > 0, points[index].timestamp.timeIntervalSince(points[index - 1].timestamp) > threshold { segment += 1 }
