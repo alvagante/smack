@@ -30,6 +30,11 @@ public enum ProcessSampling {
         return (info.numer, info.denom)
     }()
 
+    /// Converts Mach absolute time ticks to nanoseconds with this Mac's timebase.
+    public static func machTicksToNanoseconds(_ ticks: UInt64) -> UInt64 {
+        machTicksToNanoseconds(ticks, numer: timebase.numer, denom: timebase.denom)
+    }
+
     /// Converts Mach absolute time ticks to nanoseconds without overflowing the intermediate product.
     public static func machTicksToNanoseconds(_ ticks: UInt64, numer: UInt32, denom: UInt32) -> UInt64 {
         guard ticks > 0, denom > 0 else { return 0 }
@@ -164,11 +169,7 @@ public enum ProcessSampling {
             userID: bsd.pbi_uid,
             name: name,
             executablePath: executablePath,
-            cpuTimeNanoseconds: machTicksToNanoseconds(
-                information.ptinfo.pti_total_user &+ information.ptinfo.pti_total_system,
-                numer: timebase.numer,
-                denom: timebase.denom
-            ),
+            cpuTimeNanoseconds: machTicksToNanoseconds(information.ptinfo.pti_total_user &+ information.ptinfo.pti_total_system),
             // The sandbox denies the footprint; resident size is the closest figure it still allows.
             physicalFootprint: usage?.physicalFootprint ?? (skipUsage ? information.ptinfo.pti_resident_size : 0),
             bytesRead: usage?.bytesRead ?? 0,
