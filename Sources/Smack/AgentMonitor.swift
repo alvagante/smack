@@ -146,6 +146,8 @@ final class AgentMonitor: ObservableObject {
     func configure(excluded: [String], customFolders: [String], cache: InventoryCachePreset) {
         self.cache = cache
         let excluded = Set(excluded)
+        transcripts.exclude(excluded)
+        projectTranscripts.exclude(excluded)
         guard excluded != self.excluded || customFolders != self.customFolders else { return }
         self.excluded = excluded
         self.customFolders = customFolders

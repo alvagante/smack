@@ -160,3 +160,17 @@ private actor SegmentScript {
     let single = SegmentScript([FileActivityPayload(output: "x\n")])
     #expect(await FileActivityTrace.capture(segments: 1, isCurrent: { true }, segment: { await single.next() })?.output == "x\n")
 }
+
+@Test func redactionMasksHeaderValuesApiKeysAndURLPasswords() {
+    func redacted(_ arguments: [String]) -> [String] { ProcessInspection.redactArguments(arguments) }
+    #expect(redacted(["curl", "-H", "Authorization: Bearer abc", "https://host/path"])
+        == ["curl", "-H", "Authorization: ••••", "https://host/path"])
+    #expect(redacted(["--header=Authorization: Bearer abc"]) == ["--header=Authorization: ••••"])
+    #expect(redacted(["-H", "Cookie: id=abc; b=c"]) == ["-H", "Cookie: ••••"])
+    #expect(redacted(["-HX-API-Key:abc"]) == ["-HX-API-Key: ••••"])
+    #expect(redacted(["--apikey", "abc", "--apikey=abc"]) == ["--apikey", "••••", "--apikey=••••"])
+    #expect(redacted(["postgres://user:p@ss@db:5432/app"]) == ["postgres://user:••••@db:5432/app"])
+    #expect(redacted(["--url=redis://:abc@localhost"]) == ["--url=redis://:••••@localhost"])
+    #expect(redacted(["https://host:8080/a@b", "-H", "Accept: text/plain", "git@github.com:a/b"])
+        == ["https://host:8080/a@b", "-H", "Accept: text/plain", "git@github.com:a/b"])
+}

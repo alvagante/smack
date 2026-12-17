@@ -627,6 +627,8 @@ struct DevToolsSettings: Codable, Equatable, Sendable {
     /// Event Details sit beside the Session Timeline; on, they sit under it at full width. Display only.
     var sessionDetailsUnderTimeline = false
 
+    func readsTranscripts(of agentID: String) -> Bool { readSessionTranscripts && !excludedAgents.contains(agentID) }
+
     mutating func validate() {
         if !CollectionSettings.dockerRefreshChoices.contains(dockerRefreshSeconds) { dockerRefreshSeconds = 15 }
         devScanDepth = min(max(devScanDepth, CollectionSettings.devScanDepthRange.lowerBound), CollectionSettings.devScanDepthRange.upperBound)

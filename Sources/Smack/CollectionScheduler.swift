@@ -84,7 +84,7 @@ actor CollectionScheduler {
     private var cachedListeners: NetworkPortSnapshot?
     private let activity: any ActivityRecording
     private let alertEngine = AlertEngine()
-    private var agentSessions = AgentSessionTracker()
+    private var agentSessions: AgentSessionTracker
     /// Agent sessions cost argument reads and tree walks on every process sample, so they are tracked only while
     /// something consumes them: the AI agents page, agent session events, or an enabled alert rule.
     private var tracksAgentSessions: Bool
@@ -160,6 +160,7 @@ actor CollectionScheduler {
         self.activity = activity ?? ActivityRecorder(metadata: history)
         self.settings = settings
         self.tracksAgentSessions = Self.wantsAgentSessions(settings, rules: [])
+        self.agentSessions = AgentSessionTracker(definitions: Self.agentDefinitions(settings))
         self.onSystem = onSystem
         self.onProcesses = onProcesses
         self.onInventory = onInventory
@@ -233,21 +234,31 @@ actor CollectionScheduler {
             || (settings.automation.alertsEnabled && rules.contains { $0.enabled && $0.usesAgentSessions })
     }
 
-    /// A stopped tracker is dropped, so restarting seeds from the running processes instead of reporting
-    /// sessions that started or ended while it was off.
+    /// The catalog without the agents turned off under "Agents to look for".
+    private static func agentDefinitions(_ settings: CollectionSettings) -> [AgentDefinition] {
+        AgentDefinition.catalog.filter { !settings.devTools.excludedAgents.contains($0.id) }
+    }
+
+    /// A stopped tracker, or one looking for other agents, is dropped, so the next one seeds from the running
+    /// processes instead of reporting sessions that started or ended while it was not looking.
     private func updateAgentTracking() {
         let wanted = Self.wantsAgentSessions(settings, rules: configuredAlertRules)
-        if tracksAgentSessions, !wanted { agentSessions = AgentSessionTracker() }
+        let definitions = Self.agentDefinitions(settings)
+        if (tracksAgentSessions && !wanted) || definitions.map(\.id) != agentSessions.definitions.map(\.id) {
+            agentSessions = AgentSessionTracker(definitions: definitions)
+        }
         tracksAgentSessions = wanted
     }
 
     var isTrackingAgentSessions: Bool { tracksAgentSessions }
+    var trackedAgentIDs: [String] { agentSessions.definitions.map(\.id) }
 
     func updateFeatureSettings(_ value: CollectionSettings) async {
         let alertsChanged = settings.automation.alertsEnabled != value.automation.alertsEnabled
         settings.security.scheduledDriftCheck = value.security.scheduledDriftCheck
         settings.security.goldenBaselineID = value.security.goldenBaselineID
         settings.hiddenPages = value.hiddenPages
+        settings.devTools.excludedAgents = value.devTools.excludedAgents
         settings.sampling.backgroundNetworkEnabled = value.sampling.backgroundNetworkEnabled
         settings.activity.recordAgentEvents = value.activity.recordAgentEvents
         settings.automation.alertsEnabled = value.automation.alertsEnabled

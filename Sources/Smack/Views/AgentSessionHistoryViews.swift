@@ -31,7 +31,7 @@ struct PastSessionDetail: View {
             ResourceTitle(title: transcript.agentName, systemImage: "clock.arrow.circlepath",
                           color: AppRoute.agents.tint, subtitle: subtitle)
             SessionTimelineView(source: transcript.source, session: nil,
-                                transcripts: store.settingsStore.settings.devTools.readSessionTranscripts,
+                                transcripts: store.settingsStore.settings.devTools.readsTranscripts(of: transcript.agentID),
                                 interval: store.settingsStore.settings.sampling.liveRefreshSeconds,
                                 visibility: store.panelVisibility, settingsStore: store.settingsStore, onIndex: onIndex)
         }
