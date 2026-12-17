@@ -200,9 +200,11 @@ private func makeTestTempDir() throws -> URL {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         defer { NSStatusBar.system.removeStatusItem(statusItem) }
         var policies: [NSApplication.ActivationPolicy] = []
+        var seen = true
         let controller = PanelController(
             store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
-            setActivationPolicy: { policies.append($0) }, activate: {}, frameAutosaveName: nil
+            setActivationPolicy: { policies.append($0) }, activate: {}, frameAutosaveName: nil,
+            isOnScreen: { $0.isVisible && seen }
         )
         defer { controller.close() }
 
@@ -214,6 +216,15 @@ private func makeTestTempDir() throws -> URL {
         #expect(controller.window.isVisible && controller.showsLiveData)
         controller.close()
         #expect(!controller.showsLiveData)
+
+        // Opening from the CLI, a URL or the Dock can leave the window on a Space the user is not on.
+        seen = false
+        controller.open()
+        #expect(controller.window.isVisible && !controller.showsLiveData)
+        seen = true
+        controller.windowDidChangeOcclusionState(Notification(name: NSWindow.didChangeOcclusionStateNotification, object: controller.window))
+        #expect(controller.showsLiveData)
+        controller.close()
 
         settingsStore.update { $0.panel.windowStyle = .panel }
         #expect(policies.last == .accessory)

@@ -24,6 +24,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let frameAutosaveName: String?
     private let reduceMotion: () -> Bool
     private let deferFrameSave: (@escaping @MainActor () -> Void) -> Void
+    private let onScreen: (NSWindow) -> Bool
     private let hostingController: NSHostingController<MonitorRootView>
     private let titleBarControls = NSTitlebarAccessoryViewController()
     private var globalMouseMonitor: Any?
@@ -59,6 +60,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     ///   - frameAutosaveName: Where the Standard Window remembers its frame; nil keeps none.
     ///   - reduceMotion: Opens the Panel without its animation.
     ///   - deferFrameSave: Runs a frame save once a move or resize has had time to settle.
+    ///   - isOnScreen: Whether the Standard Window can be seen now, which decides whether Live Data runs.
     init(
         store: MonitorStore,
         nativeMenuBarStore: NativeMenuBarStore,
@@ -70,6 +72,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
         deferFrameSave: @escaping (@escaping @MainActor () -> Void) -> Void = { save in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { save() } }
+        },
+        isOnScreen: @escaping (NSWindow) -> Bool = {
+            PanelController.isOnScreen(isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized, occlusion: $0.occlusionState)
         }
     ) {
         self.store = store
@@ -81,6 +86,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.frameAutosaveName = frameAutosaveName
         self.reduceMotion = reduceMotion
         self.deferFrameSave = deferFrameSave
+        onScreen = isOnScreen
         windowStyle = store.settingsStore.settings.panel.windowStyle
         panel = Self.makeWindow(windowStyle)
         var close: () -> Void = {}
@@ -313,7 +319,8 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         activate()
         panel.makeKeyAndOrderFront(nil)
-        reportVisible(true)
+        // On a Space the user is not on, the window stays unseen; the occlusion change starts Live Data when it appears.
+        reportVisible(onScreen(panel))
     }
 
     func close() {
@@ -466,7 +473,7 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     func windowDidChangeOcclusionState(_ notification: Notification) {
         guard windowStyle == .standardWindow else { return }
-        reportVisible(Self.isOnScreen(isVisible: panel.isVisible, isMiniaturized: panel.isMiniaturized, occlusion: panel.occlusionState))
+        reportVisible(onScreen(panel))
     }
 
     func windowWillClose(_ notification: Notification) {
