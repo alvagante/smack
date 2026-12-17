@@ -6,6 +6,11 @@ struct NetworkEndpoint: Equatable, Sendable {
     var port: UInt16
 }
 
+private struct ListenerKey: Hashable {
+    var pid: Int32
+    var port: UInt16
+}
+
 /// Builds TCP socket and listening-port inventory without spawning `lsof`. The app uses the
 /// unprivileged path; the root helper supplies all-users records when superuser sampling is enabled.
 final class NetworkPortCollector: NetworkPortCollecting {
@@ -63,8 +68,11 @@ final class NetworkPortCollector: NetworkPortCollecting {
             }
         }
 
+        // A listener only matches clients of its own process and port; grouping them first avoids scanning every
+        // connection once per listener.
+        let clientsByListener = Dictionary(grouping: clients) { ListenerKey(pid: $0.record.owner.pid, port: $0.local.port) }
         let ports = listeners.map { listener in
-            listeningPort(for: listener, clients: clients)
+            listeningPort(for: listener, clients: clientsByListener[ListenerKey(pid: listener.record.owner.pid, port: listener.local.port)] ?? [])
         }.sorted {
             if $0.port != $1.port { return $0.port < $1.port }
             if $0.localAddress != $1.localAddress { return $0.localAddress < $1.localAddress }

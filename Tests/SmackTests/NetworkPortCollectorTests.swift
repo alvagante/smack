@@ -78,6 +78,28 @@ import Testing
     #expect(snapshot.warning?.contains("lsof") != true)
 }
 
+@Test func listenerTakesOnlyClientsOfItsProcessPortAndAddress() {
+    let listenerOwner = SocketOwnerRecord(pid: 10, name: "web", userName: "al")
+    let otherOwner = SocketOwnerRecord(pid: 20, name: "other", userName: "al")
+    let snapshot = NetworkPortCollector.snapshot(from: [
+        SocketRecord(owner: listenerOwner, descriptor: 1, localAddress: "127.0.0.1:3000", remoteAddress: "—", state: "LISTEN"),
+        SocketRecord(owner: listenerOwner, descriptor: 2, localAddress: "127.0.0.1:3000", remoteAddress: "127.0.0.1:41000", state: "ESTABLISHED"),
+        SocketRecord(owner: listenerOwner, descriptor: 3, localAddress: "10.0.0.2:3000", remoteAddress: "10.0.0.3:41001", state: "ESTABLISHED"),
+        SocketRecord(owner: listenerOwner, descriptor: 5, localAddress: "127.0.0.1:3001", remoteAddress: "127.0.0.1:41003", state: "ESTABLISHED"),
+        SocketRecord(owner: otherOwner, descriptor: 4, localAddress: "127.0.0.1:3000", remoteAddress: "127.0.0.1:41002", state: "ESTABLISHED")
+    ])
+    #expect(snapshot.ports.count == 1)
+    #expect(snapshot.ports[0].clients.map(\.remotePort) == [41000])
+}
+
+@Test func endpointRejectsMalformedBracketedAndColonInputs() {
+    #expect(NetworkPortCollector.endpoint("[::]:8443") == NetworkEndpoint(host: "::", port: 8443))
+    #expect(NetworkPortCollector.endpoint("[::1]") == nil)
+    #expect(NetworkPortCollector.endpoint("[]:80") == nil)
+    #expect(NetworkPortCollector.endpoint(":80") == nil)
+    #expect(NetworkPortCollector.endpoint("[::1]80") == nil)
+}
+
 @Test func capturesAllConnectionsAndGroupsThemByApplication() {
     let browser = SocketOwnerRecord(pid: 100, name: "Browser", userName: "al")
     let helper = SocketOwnerRecord(pid: 101, name: "Browser Helper", userName: "al")

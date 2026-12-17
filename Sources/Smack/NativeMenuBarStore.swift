@@ -387,6 +387,7 @@ final class NativeMenuBarStore: ObservableObject {
                 loadAttempted = false
                 return
             }
+            let windowsByID = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { first, _ in first })
             var captured: [NativeMenuBarItem] = []
             var windowImages: [CGWindowID: CGImage] = [:]
             var attemptedWindows = Set<CGWindowID>()
@@ -396,8 +397,7 @@ final class NativeMenuBarStore: ObservableObject {
                 // Off-screen copies (behind the notch, or a hidden menu bar) may still render; only a blank
                 // capture is discarded in favour of the last good image.
                 if attemptedWindows.insert(window.id).inserted {
-                    let captureWindow = content.windows.first { $0.windowID == window.id }
-                    windowImages[window.id] = await capture(window, from: captureWindow, scale: scale)
+                    windowImages[window.id] = await capture(window, from: windowsByID[window.id], scale: scale)
                 }
                 if let raw = windowImages[window.id], let fresh = croppedImage(raw, for: source, scale: scale),
                    NativeMenuBarDiscovery.hasVisiblePixels(fresh) {

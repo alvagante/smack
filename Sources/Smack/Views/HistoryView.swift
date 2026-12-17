@@ -189,7 +189,8 @@ extension HistoryChartMetric {
 
 /// Scales to the range maximum of averages so one spike does not flatten the line, or of peaks when they are drawn.
 private func rangeMaximumScale(_ points: [HistoricalPoint], peaks: Bool) -> Double {
-    let maximum = points.map { peaks ? $0.peak : $0.average }.max() ?? 0
+    var maximum = 0.0
+    for point in points { maximum = max(maximum, peaks ? point.peak : point.average) }
     return maximum > 0 ? 100 / maximum : 0
 }
 
@@ -307,12 +308,13 @@ private struct HistorySeries: Identifiable {
     let ticks: [Double]?
 
     init(id: String, color: Color, points: [HistoricalPoint], minimumGap: TimeInterval, ticks: [Double]? = nil, format: @escaping (Double) -> String, plot: (Double) -> Double) {
-        let segments = HistoricalPoint.segments(points, minimumGap: minimumGap)
+        let threshold = HistoricalPoint.gapThreshold(points, minimum: minimumGap)
+        let segments = HistoricalPoint.segments(points, threshold: threshold)
         self.id = id
         self.color = color
         self.format = format
         self.ticks = ticks
-        gapThreshold = HistoricalPoint.gapThreshold(points, minimum: minimumGap)
+        gapThreshold = threshold
         samples = points.indices.map { index in
             let point = points[index]
             return Sample(
@@ -528,7 +530,7 @@ struct HistoryView: View {
     }
 
     private func metricChip<M: HistoryChartMetric>(_ metric: M, enabled: Bool, points: [HistoricalPoint]?, toggle: @escaping () -> Void) -> some View {
-        let peak = points?.map(\.peak).max()
+        let peak = points?.max { $0.peak < $1.peak }?.peak
         return Button(action: toggle) {
             HStack(spacing: 4) {
                 Circle().fill(enabled ? metric.color : .secondary.opacity(0.4)).frame(width: 8, height: 8)
@@ -760,7 +762,10 @@ struct HistoryView: View {
 
     private func yUpperBound(_ series: [HistorySeries]) -> Double {
         if normalized { return 100 }
-        let maximum = series.flatMap(\.samples).map { model.showPeaks ? max($0.plotted, $0.plottedPeak) : $0.plotted }.max() ?? 0
+        var maximum = 0.0
+        for line in series {
+            for sample in line.samples { maximum = max(maximum, model.showPeaks ? max(sample.plotted, sample.plottedPeak) : sample.plotted) }
+        }
         if let top = series.first?.ticks?.max() { return max(top, maximum * 1.05) }
         return maximum > 0 ? maximum * 1.05 : 1
     }

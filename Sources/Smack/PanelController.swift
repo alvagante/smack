@@ -376,7 +376,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func defaultTargetFrame() -> NSRect {
-        let screen = screenContainingPointer() ?? NSScreen.main ?? NSScreen.screens[0]
+        // With every display disconnected (clamshell closed, display sleep) there may be no screen at all.
+        guard let screen = screenContainingPointer() ?? NSScreen.main ?? NSScreen.screens.first else {
+            return NSRect(x: 0, y: 0, width: 1_000, height: 430)
+        }
         let frame = screen.visibleFrame
         let width = frame.width * 0.92
         let height = Self.panelHeight(visibleHeight: frame.height)
