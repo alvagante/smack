@@ -17,14 +17,27 @@ final class ProcessSnapshotBuilder {
     }
 
     private var previousCounters: [ProcessIdentity: Counters] = [:]
-    private var userNames: [uid_t: String] = [:]
+    private var userNames: [uid_t: String?] = [:]
     private var applicationMetadata: [Int32: VisibleApplicationMetadata] = [:]
     private var metadataTimestamp: TimeInterval?
 
-    func build(records: [ProcessRecord], timestamp: Date) -> ProcessSnapshot {
-        let metadata = currentApplicationMetadata()
+    /// Visible application metadata read in the last 10 seconds, or nil when it is due to be read again. Reading it
+    /// needs the main actor, so the owning actor awaits it there and hands it to `updateApplicationMetadata(_:)`.
+    func freshApplicationMetadata(now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> [Int32: VisibleApplicationMetadata]? {
+        guard let metadataTimestamp, now - metadataTimestamp < 10 else { return nil }
+        return applicationMetadata
+    }
+
+    func updateApplicationMetadata(_ metadata: [Int32: VisibleApplicationMetadata], now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        applicationMetadata = metadata
+        metadataTimestamp = now
+    }
+
+    func build(records: [ProcessRecord], timestamp: Date, metadata: [Int32: VisibleApplicationMetadata] = [:]) -> ProcessSnapshot {
         var processes: [ProcessMetrics] = []
+        processes.reserveCapacity(records.count)
         var currentCounters: [ProcessIdentity: Counters] = [:]
+        currentCounters.reserveCapacity(records.count)
 
         for record in records {
             let identity = ProcessIdentity(pid: record.pid, startTime: record.startTime)
@@ -109,36 +122,15 @@ final class ProcessSnapshotBuilder {
                     : lhs.cpuUsage > rhs.cpuUsage
             },
             warning: Capabilities.isSandboxed
-                ? "App Sandbox limits memory, disk, and energy details for processes owned by other users; CPU and thread counts remain available."
+                ? "App Sandbox limits disk and energy details for other processes, and their memory is resident size; CPU and thread counts remain available."
                 : nil
         )
     }
 
     private func userName(for uid: uid_t) -> String? {
         if let cached = userNames[uid] { return cached }
-        guard let password = getpwuid(uid), let name = password.pointee.pw_name else { return nil }
-        let value = String(cString: name)
+        let value = ProcessSampling.userName(for: uid)
         userNames[uid] = value
         return value
-    }
-
-    private func currentApplicationMetadata() -> [Int32: VisibleApplicationMetadata] {
-        let now = ProcessInfo.processInfo.systemUptime
-        if let metadataTimestamp, now - metadataTimestamp < 10 {
-            return applicationMetadata
-        }
-        if Thread.isMainThread {
-            applicationMetadata = MainActor.assumeIsolated {
-                ProcessCollector.readVisibleApplicationMetadata()
-            }
-        } else {
-            applicationMetadata = DispatchQueue.main.sync {
-                MainActor.assumeIsolated {
-                    ProcessCollector.readVisibleApplicationMetadata()
-                }
-            }
-        }
-        metadataTimestamp = now
-        return applicationMetadata
     }
 }

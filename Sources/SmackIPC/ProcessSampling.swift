@@ -1,24 +1,97 @@
 import Darwin
 import Foundation
 
+/// Executable paths of process instances seen in the previous sample, so a long-running process costs one
+/// `proc_pidpath` call instead of one per sample. Entries for exited processes are dropped on the next sample.
+public struct ProcessPathCache: Sendable {
+    /// `exec` keeps the PID and start time but replaces the program, so the name is part of the key.
+    fileprivate struct Key: Hashable, Sendable {
+        var pid: pid_t
+        var startSeconds: UInt64
+        var startMicroseconds: UInt64
+        var name: String
+    }
+
+    fileprivate var paths: [Key: String?] = [:]
+
+    public init() {}
+
+    public var count: Int { paths.count }
+}
+
 /// Reads process metadata through libproc. Used by the app for unprivileged sampling and by
 /// the root helper for all-users sampling. The call is read-only and never inspects memory.
 public enum ProcessSampling {
-    public static func records(restrictUsageToCurrentProcess: Bool = false) -> [ProcessRecord] {
-        allProcessIdentifiers().compactMap { pid in
-            record(
-                for: pid,
-                skipUsage: restrictUsageToCurrentProcess && pid != getpid()
-            )
-        }
+    /// Units of `proc_taskinfo` CPU times: Mach absolute time, which is nanoseconds on Intel and
+    /// 125/3 ns ticks on Apple silicon.
+    private static let timebase: (numer: UInt32, denom: UInt32) = {
+        var info = mach_timebase_info_data_t()
+        guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom > 0 else { return (1, 1) }
+        return (info.numer, info.denom)
+    }()
+
+    /// Converts Mach absolute time ticks to nanoseconds without overflowing the intermediate product.
+    public static func machTicksToNanoseconds(_ ticks: UInt64, numer: UInt32, denom: UInt32) -> UInt64 {
+        guard ticks > 0, denom > 0 else { return 0 }
+        if numer == denom { return ticks }
+        let product = ticks.multipliedFullWidth(by: UInt64(numer))
+        let divisor = UInt64(denom)
+        if product.high >= divisor { return UInt64.max }
+        return divisor.dividingFullWidth(product).quotient
     }
 
-    public static func allProcessIdentifiers() -> [pid_t] {
+    /// `restrictUsageToCurrentProcess` is set under the App Sandbox, which denies `proc_pid_rusage` for other
+    /// processes and `proc_listallpids`; both denied calls are skipped instead of failing on every sample.
+    public static func records(restrictUsageToCurrentProcess: Bool = false) -> [ProcessRecord] {
+        collect(restrictUsageToCurrentProcess: restrictUsageToCurrentProcess, previousPaths: nil).records
+    }
+
+    /// Same as `records(restrictUsageToCurrentProcess:)`, reusing the executable paths in `pathCache`.
+    public static func records(restrictUsageToCurrentProcess: Bool = false, pathCache: inout ProcessPathCache) -> [ProcessRecord] {
+        let result = collect(restrictUsageToCurrentProcess: restrictUsageToCurrentProcess, previousPaths: pathCache.paths)
+        pathCache.paths = result.paths
+        return result.records
+    }
+
+    private static func collect(
+        restrictUsageToCurrentProcess: Bool,
+        previousPaths: [ProcessPathCache.Key: String?]?
+    ) -> (records: [ProcessRecord], paths: [ProcessPathCache.Key: String?]) {
+        let pids = allProcessIdentifiers(preferSysctl: restrictUsageToCurrentProcess)
+        let currentPID = getpid()
+        var records: [ProcessRecord] = []
+        records.reserveCapacity(pids.count)
+        var paths: [ProcessPathCache.Key: String?] = [:]
+        if previousPaths != nil { paths.reserveCapacity(pids.count) }
+        for pid in pids {
+            let skipUsage = restrictUsageToCurrentProcess && pid != currentPID
+            if let record = record(for: pid, skipUsage: skipUsage, previousPaths: previousPaths, paths: &paths) {
+                records.append(record)
+            }
+        }
+        return (records, paths)
+    }
+
+    /// `preferSysctl` skips `proc_listallpids`, which the App Sandbox denies, and goes straight to the sysctl table.
+    public static func allProcessIdentifiers(preferSysctl: Bool = false) -> [pid_t] {
+        if preferSysctl { return processIdentifiersFromSysctl() }
         let listed = processIdentifiersFromLibproc()
         if !listed.isEmpty { return listed }
         // App Sandbox denies process-info-listpids. The sysctl process table is a separate
         // operation and remains available in the sandbox, so use it as the fallback.
         return processIdentifiersFromSysctl()
+    }
+
+    /// User name for `uid`, through the reentrant `getpwuid_r`: collectors on different actors may call it at once.
+    public static func userName(for uid: uid_t) -> String? {
+        var password = passwd()
+        var result: UnsafeMutablePointer<passwd>?
+        return withUnsafeTemporaryAllocation(of: CChar.self, capacity: 4_096) { buffer -> String? in
+            guard let base = buffer.baseAddress,
+                  getpwuid_r(uid, &password, base, buffer.count, &result) == 0,
+                  result != nil, let name = password.pw_name else { return nil }
+            return String(validatingCString: name)
+        }
     }
 
     private static func processIdentifiersFromLibproc() -> [pid_t] {
@@ -55,7 +128,12 @@ public enum ProcessSampling {
         return processes.prefix(size / stride).map(\.kp_proc.p_pid).filter { $0 > 0 }
     }
 
-    private static func record(for pid: pid_t, skipUsage: Bool) -> ProcessRecord? {
+    private static func record(
+        for pid: pid_t,
+        skipUsage: Bool,
+        previousPaths: [ProcessPathCache.Key: String?]?,
+        paths: inout [ProcessPathCache.Key: String?]
+    ) -> ProcessRecord? {
         var information = proc_taskallinfo()
         let informationSize = Int32(MemoryLayout<proc_taskallinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTASKALLINFO, 0, &information, informationSize) == informationSize else {
@@ -64,6 +142,17 @@ public enum ProcessSampling {
 
         let bsd = information.pbsd
         let usage = skipUsage ? nil : resourceUsage(for: pid)
+        let name = processName(for: pid, information: bsd)
+        let executablePath: String?
+        if let previousPaths {
+            let key = ProcessPathCache.Key(
+                pid: pid, startSeconds: bsd.pbi_start_tvsec, startMicroseconds: bsd.pbi_start_tvusec, name: name
+            )
+            executablePath = previousPaths[key] ?? processPath(for: pid)
+            paths[key] = executablePath
+        } else {
+            executablePath = processPath(for: pid)
+        }
         let startTime = Date(
             timeIntervalSince1970: Double(bsd.pbi_start_tvsec)
                 + Double(bsd.pbi_start_tvusec) / 1_000_000
@@ -73,10 +162,15 @@ public enum ProcessSampling {
             parentPID: Int32(bitPattern: bsd.pbi_ppid),
             startTime: startTime,
             userID: bsd.pbi_uid,
-            name: processName(for: pid, information: bsd),
-            executablePath: processPath(for: pid),
-            cpuTimeNanoseconds: information.ptinfo.pti_total_user &+ information.ptinfo.pti_total_system,
-            physicalFootprint: usage?.physicalFootprint ?? 0,
+            name: name,
+            executablePath: executablePath,
+            cpuTimeNanoseconds: machTicksToNanoseconds(
+                information.ptinfo.pti_total_user &+ information.ptinfo.pti_total_system,
+                numer: timebase.numer,
+                denom: timebase.denom
+            ),
+            // The sandbox denies the footprint; resident size is the closest figure it still allows.
+            physicalFootprint: usage?.physicalFootprint ?? (skipUsage ? information.ptinfo.pti_resident_size : 0),
             bytesRead: usage?.bytesRead ?? 0,
             bytesWritten: usage?.bytesWritten ?? 0,
             energyNanojoules: usage?.energyNanojoules,
