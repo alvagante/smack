@@ -2,7 +2,7 @@
 
 All notable changes to Smack are documented in this file.
 
-## [Unreleased]
+## [1.4.0] - 2026-12-18
 
 ### Added
 
