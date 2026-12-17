@@ -24,6 +24,7 @@ All notable changes to Smack are documented in this file.
 
 ### Fixed
 
+- **Standard Window on another Space:** opening the window from the Dock, `smack open` or a `smack://` URL while it sits on a Space you are not on no longer starts Live Data; it starts when the window comes into view. Before, Live Data then ran until the next visibility change, about 12 CPU seconds per 30 s on Insights against 4.4 on Summary (measured 2026-12-17).
 - **Timeline reports:** kernel panic reports (`.panic`) are now listed with the other diagnostic reports.
 - **Agents to look for:** a turned-off agent is no longer tracked as a running session, recorded on the Activity Timeline, listed by `smack agents` or read from its transcripts. Changing the list restarts session tracking, which drops the Recently ended entries. No new background work or writes.
 - **Command line masking:** values of credential headers (`Authorization`, `Cookie`, API key headers), `--apikey` and passwords inside URLs are now masked. Positional arguments and tool-specific options such as `-p` and `-u` are still shown.
