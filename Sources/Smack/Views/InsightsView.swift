@@ -188,21 +188,8 @@ struct InsightsView: View {
                 let maximum = Double(trends.rows.flatMap(\.buckets).max() ?? 0)
                 ForEach(trends.rows) { row in
                     programLink(name: row.name) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.name).lineLimit(1).truncationMode(.middle)
-                            HStack(spacing: 4) {
-                                ForEach(CrashTrends.Kind.allCases.filter { row.kinds[$0] != nil }, id: \.self) { kind in
-                                    DetailBadge(text: "\(row.kinds[kind] ?? 0) \(kind.title.lowercased())", color: kind == .crash || kind == .panic ? .red : .secondary)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        BucketBars(values: row.buckets.map(Double.init), maximum: maximum, color: .red)
-                            .frame(width: 140, height: 18)
-                            .help(zip(trends.bucketStarts, row.buckets).map { "\($0.formatted(bucketFormat)): \($1)" }.joined(separator: "\n"))
-                        Text(row.total.formatted()).monospacedDigit().frame(width: 40, alignment: .trailing)
-                        Text(row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
-                            .help("Latest report: \(row.latest.formatted(date: .abbreviated, time: .shortened))")
+                        CrashTrendRowContent(row: row, maximum: maximum, bucketStarts: trends.bucketStarts, hourly: model.range == .day)
+                            .equatable()
                     }
                     .contextMenu {
                         Button("Open Latest Report") { NSWorkspace.shared.open(URL(fileURLWithPath: row.latestPath)) }
@@ -224,10 +211,6 @@ struct InsightsView: View {
         return text
     }
 
-    private var bucketFormat: Date.FormatStyle {
-        model.range == .day ? .dateTime.hour() : .dateTime.weekday(.abbreviated).day()
-    }
-
     // MARK: Weekly pattern
 
     private var patternCard: some View {
@@ -239,7 +222,7 @@ struct InsightsView: View {
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             if let pattern = model.pattern, !pattern.isEmpty {
-                WeeklyPatternGrid(pattern: pattern)
+                WeeklyPatternGrid(pattern: pattern).equatable()
             } else if model.pattern != nil {
                 Text("No system history in the last four weeks.").foregroundStyle(.secondary)
             }
@@ -461,10 +444,42 @@ private struct BucketBars: View {
     }
 }
 
-/// 7 × 24 cells shaded by the metric; blank where no hour was recorded.
-private struct WeeklyPatternGrid: View {
+/// The parts of a Crash Trends row that change only when reports are read again. Equatable, so the Live Data
+/// ticks that redraw the Insights page skip it.
+struct CrashTrendRowContent: View, Equatable {
+    let row: CrashTrends.Row
+    let maximum: Double
+    let bucketStarts: [Date]
+    let hourly: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.name).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 4) {
+                    ForEach(CrashTrends.Kind.allCases.filter { row.kinds[$0] != nil }, id: \.self) { kind in
+                        DetailBadge(text: "\(row.kinds[kind] ?? 0) \(kind.title.lowercased())", color: kind == .crash || kind == .panic ? .red : .secondary)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            BucketBars(values: row.buckets.map(Double.init), maximum: maximum, color: .red)
+                .frame(width: 140, height: 18)
+                .help(zip(bucketStarts, row.buckets).map { "\($0.formatted(format)): \($1)" }.joined(separator: "\n"))
+            Text(row.total.formatted()).monospacedDigit().frame(width: 40, alignment: .trailing)
+            Text(row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                .help("Latest report: \(row.latest.formatted(date: .abbreviated, time: .shortened))")
+        }
+    }
+
+    private var format: Date.FormatStyle { hourly ? .dateTime.hour() : .dateTime.weekday(.abbreviated).day() }
+}
+
+/// 7 × 24 cells shaded by the metric; blank where no hour was recorded. Equatable on the pattern, so the
+/// 168 cells and their tooltips are rebuilt only when the pattern is read again, not on every Live Data tick.
+struct WeeklyPatternGrid: View, Equatable {
     let pattern: WeeklyPattern
-    private let calendar = Calendar.current
+    private var calendar: Calendar { .current }
 
     var body: some View {
         let color = pattern.metric.color
