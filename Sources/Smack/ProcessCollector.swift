@@ -10,17 +10,26 @@ struct VisibleApplicationMetadata: Sendable {
 
 actor ProcessCollector: ProcessMetricsCollecting {
     private let builder = ProcessSnapshotBuilder()
+    private var pathCache = ProcessPathCache()
 
     init() {}
 
     func collectProcessSnapshot(includePrivileged: Bool) async -> ProcessSnapshot? {
+        guard !Task.isCancelled else { return nil }
+        let metadata: [Int32: VisibleApplicationMetadata]
+        if let cached = builder.freshApplicationMetadata() {
+            metadata = cached
+        } else {
+            // Awaited on the main actor rather than read with `DispatchQueue.main.sync` from a collector thread,
+            // which could deadlock against a main thread waiting on collection.
+            metadata = await MainActor.run { Self.readVisibleApplicationMetadata() }
+            guard !Task.isCancelled else { return nil }
+            builder.updateApplicationMetadata(metadata)
+        }
         // App Sandbox denies proc_pid_rusage for other processes; skip the failing calls
         // instead of generating a denied syscall for every process on every sample.
-        guard !Task.isCancelled else { return nil }
-        return builder.build(
-            records: ProcessSampling.records(restrictUsageToCurrentProcess: Capabilities.isSandboxed),
-            timestamp: Date()
-        )
+        let records = ProcessSampling.records(restrictUsageToCurrentProcess: Capabilities.isSandboxed, pathCache: &pathCache)
+        return builder.build(records: records, timestamp: Date(), metadata: metadata)
     }
 
     nonisolated static func groupApplications(
@@ -31,23 +40,19 @@ actor ProcessCollector: ProcessMetricsCollecting {
         var names: [String: String] = [:]
         var background: [ProcessMetrics] = []
 
-        func bundleRoot(_ path: String?) -> String? {
-            guard let path, let range = path.range(of: ".app/Contents/") else { return nil }
-            return String(path[..<range.lowerBound]) + ".app"
+        // A visible app's bundle is its innermost `.app`, so an app nested in another app's bundle keeps its helpers.
+        var inheritedByRoot: [String: VisibleApplicationMetadata] = [:]
+        for application in metadata.values {
+            guard let path = application.executablePath,
+                  let range = path.range(of: ".app/Contents/", options: .backwards) else { continue }
+            inheritedByRoot[String(path[..<range.lowerBound]) + ".app"] = application
         }
-
-        let inheritedMetadata = metadata.values.compactMap { application -> (prefix: String, metadata: VisibleApplicationMetadata)? in
-            guard let root = bundleRoot(application.executablePath) else { return nil }
-            return (root + "/", application)
-        }.sorted { $0.prefix.count > $1.prefix.count }
         let applicationMetadata = Dictionary(metadata.values.compactMap { application in
             (application.bundleIdentifier ?? application.executablePath).map { ($0, application) }
         }, uniquingKeysWith: { _, last in last })
 
         for process in processes {
-            let inherited = process.executablePath.flatMap { path in
-                inheritedMetadata.first { path.hasPrefix($0.prefix) }?.metadata
-            }
+            let inherited = process.executablePath.flatMap { innermostApplication(containing: $0, byRoot: inheritedByRoot) }
             guard let application = metadata[process.identity.pid] ?? inherited else {
                 background.append(process)
                 continue
@@ -69,6 +74,21 @@ actor ProcessCollector: ProcessMetricsCollecting {
             )
         }
         return (applications, background)
+    }
+
+    /// Walks the `.app` bundles enclosing `path` from the innermost out: one dictionary lookup per nesting level
+    /// instead of a prefix comparison against every visible app.
+    private nonisolated static func innermostApplication(
+        containing path: String,
+        byRoot: [String: VisibleApplicationMetadata]
+    ) -> VisibleApplicationMetadata? {
+        guard !byRoot.isEmpty else { return nil }
+        var searchEnd = path.endIndex
+        while let range = path.range(of: ".app/Contents/", options: .backwards, range: path.startIndex..<searchEnd) {
+            if let match = byRoot[String(path[..<range.lowerBound]) + ".app"] { return match }
+            searchEnd = range.lowerBound
+        }
+        return nil
     }
 
     @MainActor

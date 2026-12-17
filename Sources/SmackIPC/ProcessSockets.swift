@@ -8,7 +8,8 @@ public enum ProcessSockets {
 
     public static func collect() -> SocketCollection {
         var records: [SocketRecord] = []
-        var userNames: [uid_t: String] = [:]
+        // Unknown users are cached too, so a missing account is looked up once per collection.
+        var userNames: [uid_t: String?] = [:]
         var denied = 0
 
         for pid in ProcessSampling.allProcessIdentifiers() {
@@ -30,7 +31,7 @@ public enum ProcessSockets {
         return SocketCollection(records: records, deniedProcessCount: denied)
     }
 
-    private static func owner(for pid: pid_t, userNames: inout [uid_t: String]) -> SocketOwnerRecord? {
+    private static func owner(for pid: pid_t, userNames: inout [uid_t: String?]) -> SocketOwnerRecord? {
         var information = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &information, size) == size else { return nil }
@@ -73,10 +74,9 @@ public enum ProcessSockets {
         return result
     }
 
-    private static func userName(for uid: uid_t, cache: inout [uid_t: String]) -> String? {
+    private static func userName(for uid: uid_t, cache: inout [uid_t: String?]) -> String? {
         if let cached = cache[uid] { return cached }
-        guard let password = getpwuid(uid), let name = password.pointee.pw_name else { return nil }
-        guard let value = String(validatingCString: name) else { return nil }
+        let value = ProcessSampling.userName(for: uid)
         cache[uid] = value
         return value
     }

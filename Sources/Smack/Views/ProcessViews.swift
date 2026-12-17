@@ -432,7 +432,7 @@ struct ProcessDetailView: View {
             ResourceStatsRow(stats: [
                 ResourceStat(title: "CPU", systemImage: "cpu", value: Formatting.percent(process.cpuUsage), detail: "one core is 100%", color: .blue),
                 ResourceStat(title: "Memory", systemImage: "memorychip", value: unavailable(process.memoryBytes == 0, Formatting.bytes(process.memoryBytes)),
-                             detail: "physical footprint", color: .purple),
+                             detail: Capabilities.isSandboxed && process.identity.pid != getpid() ? "resident size" : "physical footprint", color: .purple),
                 ResourceStat(title: "Threads", systemImage: DetailSectionStyle.threads.systemImage, value: process.threadCount.formatted(), color: .indigo),
                 ResourceStat(title: "Energy", systemImage: "bolt.fill", value: process.energyImpact.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–",
                              detail: "impact", color: .yellow),

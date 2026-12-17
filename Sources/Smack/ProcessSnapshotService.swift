@@ -28,7 +28,15 @@ actor ProcessSnapshotService: ProcessMetricsCollecting {
         if includePrivileged, let payload = await privileged.collectSnapshot() {
             guard !Task.isCancelled,
                   lastTimestamp.map({ payload.timestamp > $0 }) ?? true else { return nil }
-            snapshot = privilegedBuilder.build(records: payload.records, timestamp: payload.timestamp)
+            let metadata: [Int32: VisibleApplicationMetadata]
+            if let cached = privilegedBuilder.freshApplicationMetadata() {
+                metadata = cached
+            } else {
+                metadata = await MainActor.run { ProcessCollector.readVisibleApplicationMetadata() }
+                guard !Task.isCancelled else { return nil }
+                privilegedBuilder.updateApplicationMetadata(metadata)
+            }
+            snapshot = privilegedBuilder.build(records: payload.records, timestamp: payload.timestamp, metadata: metadata)
         } else {
             guard !Task.isCancelled,
                   let localSnapshot = await local.collectProcessSnapshot(includePrivileged: false),
@@ -40,9 +48,11 @@ actor ProcessSnapshotService: ProcessMetricsCollecting {
         guard !Task.isCancelled,
               lastTimestamp.map({ snapshot.timestamp > $0 }) ?? true else { return nil }
         for index in snapshot.applications.indices {
-            for processIndex in snapshot.applications[index].processes.indices {
-                let identity = snapshot.applications[index].processes[processIndex].identity
-                snapshot.applications[index].processes[processIndex].networkThroughput = networkSample?.throughput(for: identity)
+            // One assignment per application, so its totals are summed once rather than once per process.
+            snapshot.applications[index].processes = snapshot.applications[index].processes.map { process in
+                var process = process
+                process.networkThroughput = networkSample?.throughput(for: process.identity)
+                return process
             }
         }
         for index in snapshot.backgroundProcesses.indices {

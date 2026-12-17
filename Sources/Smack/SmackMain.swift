@@ -48,16 +48,16 @@ enum SmackMain {
     }
 
     private static func diagnose() {
-        let pids = ProcessSampling.allProcessIdentifiers()
+        let pids = ProcessSampling.allProcessIdentifiers(preferSysctl: Capabilities.isSandboxed)
         let records = ProcessSampling.records(
             restrictUsageToCurrentProcess: Capabilities.isSandboxed
         )
         let system = SystemCollector().collectSystemSample()
-        let sockets = ProcessSockets.collect()
-        let ports = NetworkPortCollector.snapshot(
-            from: sockets.records,
-            deniedProcessCount: sockets.deniedProcessCount
-        )
+        // The App Store Build has no port inspection; walking every descriptor would only collect sandbox denials.
+        let ports = Capabilities.supportsNetworkPortInspection ? {
+            let sockets = ProcessSockets.collect()
+            return NetworkPortCollector.snapshot(from: sockets.records, deniedProcessCount: sockets.deniedProcessCount)
+        }() : nil
         print("flavor=\(Capabilities.flavor.rawValue)")
         print("sandboxed=\(Capabilities.isSandboxed)")
         print("pids=\(pids.count)")
@@ -73,8 +73,8 @@ enum SmackMain {
         print("memoryPressure=\(system.memory.pressure.rawValue)")
         print("swapUsed=\(system.memory.swapUsedBytes) swapTotal=\(system.memory.swapTotalBytes)")
         print("battery=\(system.battery != nil)")
-        print("ports=\(ports.ports.count)")
-        if let warning = ports.warning { print("portsWarning=\(warning)") }
+        print("ports=\(ports.map { String($0.ports.count) } ?? "unavailable")")
+        if let warning = ports?.warning { print("portsWarning=\(warning)") }
 #if SMACK_APP_STORE
         print("helperStatus=unavailable")
 #else
