@@ -127,7 +127,7 @@ struct AgentSession: Identifiable, Codable, Sendable {
 }
 
 actor AgentSessionTracker {
-    private let definitions: [AgentDefinition]
+    let definitions: [AgentDefinition]
     private let resolver: any ProjectResolving
     private let arguments: @Sendable (ProcessIdentity) -> [String]?
     private let directory: @Sendable (ProcessIdentity) -> String?
@@ -348,8 +348,11 @@ actor AgentSessionTracker {
                 sessions[key]?.totals.memory += totals.memory
                 sessions[key]?.totals.diskRead += totals.diskRead
                 sessions[key]?.totals.diskWrite += totals.diskWrite
-                if let rate = totals.networkReceive { sessions[key]?.totals.networkReceive = (sessions[key]?.totals.networkReceive ?? 0) + rate }
-                if let rate = totals.networkSend { sessions[key]?.totals.networkSend = (sessions[key]?.totals.networkSend ?? 0) + rate }
+                // Read before writing: `sessions[key]?.x = f(sessions[key])` overlaps the read with the write access (exclusivity abort).
+                let receive = sessions[key]?.totals.networkReceive
+                let send = sessions[key]?.totals.networkSend
+                if let rate = totals.networkReceive { sessions[key]?.totals.networkReceive = (receive ?? 0) + rate }
+                if let rate = totals.networkSend { sessions[key]?.totals.networkSend = (send ?? 0) + rate }
                 parent = sessions[key]?.parentSession
             }
         }

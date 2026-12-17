@@ -314,17 +314,29 @@ final class TranscriptHistoryModel: ObservableObject {
     @Published private(set) var limit = TranscriptHistoryModel.page
     private var loadedAt: Date?
     private let catalog: TranscriptCatalog
+    private(set) var excluded: Set<String> = []
 
     init(catalog: TranscriptCatalog = TranscriptCatalog()) { self.catalog = catalog }
+
+    /// Turned-off agents are not read, and what was already listed is dropped.
+    func exclude(_ agents: Set<String>) {
+        guard agents != excluded else { return }
+        excluded = agents
+        result = TranscriptCatalogResult()
+        loadedAt = nil
+    }
 
     func load(maxAge: TimeInterval, force: Bool = false) async {
         guard !loading else { return }
         if !force, let loadedAt, Date().timeIntervalSince(loadedAt) < maxAge { return }
         loading = true
         defer { loading = false }
-        let catalog = catalog
+        var catalog = catalog
+        catalog.agents.subtract(excluded)
         let limit = limit
-        let value = await Task.detached(priority: .utility) { catalog.recent(limit: limit) }.value
+        let requested = excluded
+        let value = await Task.detached(priority: .utility) { [catalog] in catalog.recent(limit: limit) }.value
+        guard requested == excluded else { return }
         let previousItems = Dictionary(uniqueKeysWithValues: result.items.map { ($0.id, $0) })
         var refreshed = value
         for i in refreshed.items.indices {
@@ -360,10 +372,22 @@ final class ProjectTranscriptHistory: ObservableObject {
     @Published private(set) var loading: String?
     private var loadedAt: [String: Date] = [:]
     private var order: [String] = []
-    private let fetch: @Sendable (String) -> TranscriptCatalogResult
+    private let catalog: TranscriptCatalog
+    private let fetch: (@Sendable (String) -> TranscriptCatalogResult)?
+    private(set) var excluded: Set<String> = []
 
-    init(fetch: @escaping @Sendable (String) -> TranscriptCatalogResult = { TranscriptCatalog().recent(underRoot: $0, limit: ProjectTranscriptHistory.limit) }) {
+    init(catalog: TranscriptCatalog = TranscriptCatalog(), fetch: (@Sendable (String) -> TranscriptCatalogResult)? = nil) {
+        self.catalog = catalog
         self.fetch = fetch
+    }
+
+    /// Turned-off agents are not read, and what was already listed is dropped.
+    func exclude(_ agents: Set<String>) {
+        guard agents != excluded else { return }
+        excluded = agents
+        results = [:]
+        loadedAt = [:]
+        order = []
     }
 
     func load(root: String, maxAge: TimeInterval, force: Bool = false) async {
@@ -371,8 +395,14 @@ final class ProjectTranscriptHistory: ObservableObject {
         if !force, let date = loadedAt[root], Date().timeIntervalSince(date) < maxAge { return }
         loading = root
         defer { loading = nil }
+        var catalog = catalog
+        catalog.agents.subtract(excluded)
         let fetch = fetch
-        let value = await Task.detached(priority: .utility) { fetch(root) }.value
+        let requested = excluded
+        let value = await Task.detached(priority: .utility) { [catalog] in
+            fetch?(root) ?? catalog.recent(underRoot: root, limit: Self.limit)
+        }.value
+        guard requested == excluded else { return }
         results[root] = value
         loadedAt[root] = Date()
         order.removeAll { $0 == root }

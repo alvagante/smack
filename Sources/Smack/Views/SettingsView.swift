@@ -673,7 +673,7 @@ struct SettingsView: View {
         }
         Section {
             Toggle(isOn: binding(\.devTools.showAgentCommandLines)) {
-                SettingsLabel("Allow per-session command line reveal", help: "Shows a button that reveals a running session's command line, which can contain secrets.")
+                SettingsLabel("Allow per-session command line reveal", help: "Shows a button that reveals a running session's command line, which can contain secrets. A process's Launch Context shows its arguments whether this is on or off; known credential options are masked.")
             }
             Toggle(isOn: binding(\.devTools.readSessionTranscripts)) {
                 SettingsLabel("Read session transcripts",

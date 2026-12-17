@@ -6,7 +6,7 @@ struct ProjectAgentContextView: View {
     let root: String
     @State private var contexts: [ProjectAgentContext]?
     @State private var preview: ProjectAgentContext?
-    @State private var collapsedAgents: Set<String> = []
+    @State private var expandedAgents: Set<String> = []
     @State private var collapsedScopes: Set<String> = []
 
     var body: some View {
@@ -62,7 +62,7 @@ struct ProjectAgentContextView: View {
 
     private func agentGroup(_ context: ProjectAgentContext) -> some View {
         GroupBox {
-            DisclosureGroup(isExpanded: expansion(id: context.id, in: $collapsedAgents)) {
+            DisclosureGroup(isExpanded: expansion(.agent, id: context.id, toggled: $expandedAgents)) {
                 if context.files.isEmpty {
                     Text("No user or project context files found.")
                         .font(.callout).foregroundStyle(.secondary).padding(.vertical, 6)
@@ -99,7 +99,7 @@ struct ProjectAgentContextView: View {
     private func scopeGroup(_ context: ProjectAgentContext, scope: ProjectAgentFileScope) -> some View {
         let files = context.files(for: scope)
         let id = context.id + ":" + scope.rawValue
-        return DisclosureGroup(isExpanded: expansion(id: id, in: $collapsedScopes)) {
+        return DisclosureGroup(isExpanded: expansion(.scope, id: id, toggled: $collapsedScopes)) {
             if files.isEmpty {
                 Text("No \(scope.rawValue.lowercased()) files found.")
                     .font(.caption).foregroundStyle(.secondary).padding(.vertical, 5)
@@ -119,10 +119,9 @@ struct ProjectAgentContextView: View {
         .padding(.top, 6)
     }
 
-    private func expansion(id: String, in collapsed: Binding<Set<String>>) -> Binding<Bool> {
-        Binding(get: { !collapsed.wrappedValue.contains(id) }, set: { expanded in
-            if expanded { collapsed.wrappedValue.remove(id) } else { collapsed.wrappedValue.insert(id) }
-        })
+    private func expansion(_ level: ProjectAgentDisclosure, id: String, toggled: Binding<Set<String>>) -> Binding<Bool> {
+        Binding(get: { level.isExpanded(id, toggled: toggled.wrappedValue) },
+                set: { level.set(id, expanded: $0, toggled: &toggled.wrappedValue) })
     }
 
     private func fileRow(_ file: ProjectAgentFile) -> some View {
@@ -178,6 +177,21 @@ struct ProjectAgentContextView: View {
         case .memory: .purple
         default: .secondary
         }
+    }
+}
+
+/// Default state of the Agents context groups; `toggled` holds the ids the user moved away from it.
+enum ProjectAgentDisclosure {
+    case agent, scope
+
+    private var expandedByDefault: Bool { self == .scope }
+
+    func isExpanded(_ id: String, toggled: Set<String>) -> Bool {
+        toggled.contains(id) != expandedByDefault
+    }
+
+    func set(_ id: String, expanded: Bool, toggled: inout Set<String>) {
+        if expanded == expandedByDefault { toggled.remove(id) } else { toggled.insert(id) }
     }
 }
 

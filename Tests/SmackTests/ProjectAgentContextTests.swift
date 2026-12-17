@@ -5,6 +5,17 @@ import Testing
 @testable import Smack
 
 struct ProjectAgentContextTests {
+    @Test func agentGroupsStartCollapsedAndScopeGroupsStartExpanded() {
+        var toggled: Set<String> = []
+        #expect(!ProjectAgentDisclosure.agent.isExpanded("claude", toggled: toggled))
+        #expect(ProjectAgentDisclosure.scope.isExpanded("claude:User", toggled: toggled))
+
+        ProjectAgentDisclosure.agent.set("claude", expanded: true, toggled: &toggled)
+        #expect(ProjectAgentDisclosure.agent.isExpanded("claude", toggled: toggled))
+        ProjectAgentDisclosure.agent.set("claude", expanded: false, toggled: &toggled)
+        #expect(!ProjectAgentDisclosure.agent.isExpanded("claude", toggled: toggled))
+    }
+
     private func fixture() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("smack-project-context-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

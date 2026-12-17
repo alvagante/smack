@@ -182,7 +182,7 @@ struct AgentSessionDetail: View {
                 VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
                     header
                     SessionTimelineView(session: session, points: points,
-                                        transcripts: store.settingsStore.settings.devTools.readSessionTranscripts,
+                                        transcripts: store.settingsStore.settings.devTools.readsTranscripts(of: session.agentID),
                                         interval: store.settingsStore.settings.sampling.liveRefreshSeconds,
                                         visibility: store.panelVisibility, settingsStore: store.settingsStore, onIndex: onIndex)
                 }

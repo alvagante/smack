@@ -83,12 +83,24 @@ enum ProcessInspection {
     }
 
     static func redactArguments(_ arguments: [String]) -> [String] {
-        let sensitive = ["password", "passwd", "token", "secret", "credential", "api-key", "api_key", "authorization", "cookie"]
+        let sensitive = ["password", "passwd", "token", "secret", "credential", "api-key", "api_key", "apikey", "authorization", "cookie"]
         var hideNext = false
-        return arguments.map { argument in
+        func isSensitive(_ name: some StringProtocol) -> Bool { sensitive.contains(where: name.lowercased().contains) }
+        // `scheme://user:password@host`: the password runs up to the last `@` of the authority.
+        let urlPassword = #/([A-Za-z][A-Za-z0-9+.\-]*://[^/\s:@]*):[^/\s?#]*@/#
+        // An HTTP header, alone or glued to its option: `Authorization: Bearer x`, `--header=Cookie: x`.
+        let header = #/(?s)((?:[^=\s:]*=)?([A-Za-z0-9_\-]+)):(?!//)\s*\S.*/#
+        return arguments.map { original in
             if hideNext { hideNext = false; return "••••" }
-            let key = argument.components(separatedBy: "=")[0].lowercased()
-            if sensitive.contains(where: key.contains) {
+            // Both patterns need a colon; most arguments have none, and this runs for every agent candidate.
+            let hasColon = original.utf8.contains(UInt8(ascii: ":"))
+            let argument = hasColon ? original.replacing(urlPassword) { "\($0.output.1):••••@" } : original
+            let key = argument.components(separatedBy: "=")[0]
+            let isAssignment = argument.contains("=") && !key.contains(":")
+            if hasColon, !(isAssignment && isSensitive(key)), let match = argument.wholeMatch(of: header), isSensitive(match.output.2) {
+                return "\(match.output.1): ••••"
+            }
+            if isSensitive(key) {
                 if let equals = argument.firstIndex(of: "=") { return String(argument[...equals]) + "••••" }
                 hideNext = true
             }
