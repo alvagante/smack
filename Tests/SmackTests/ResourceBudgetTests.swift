@@ -383,4 +383,31 @@ extension ResourceBudgetTests {
         #expect(passes == [0, 6, 12])
         #expect(CollectionScheduler.maintenancePassInterval * Double(CollectionScheduler.historyMaintenancePasses) == 1_800)
     }
+
+    /// Crash Trends list the report folders once per Insights load, never for the Summary digest, and not at all
+    /// where the flavor cannot read them. The Weekly Pattern reloads on its metric, not on the range picker.
+    @Test @MainActor func insightsScanReportsOnlyWhenThePageLoads() async throws {
+        let directory = try obsTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let repository = try HistoryRepository(databaseURL: directory.appendingPathComponent("h.sqlite"))
+        let scans = Mutex<[DateInterval]>([])
+        let scan: @Sendable (DateInterval) -> TimelineSources.Result = { window in
+            scans.withLock { $0.append(window) }
+            return TimelineSources.Result(events: [], message: nil)
+        }
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let model = InsightsModel(history: repository, reportScan: scan, supportsReports: true)
+        await model.refreshDigestIfStale(sources: InsightsSources(settings: CollectionSettings()), now: now)
+        #expect(scans.withLock { $0.isEmpty })
+        await model.load(now: now)
+        #expect(scans.withLock { $0 } == [InsightsRange.day.window(endingAt: now)])
+        #expect(model.crashes != nil)
+        #expect(model.pattern == nil, "the pattern loads on its own task")
+        await model.loadPattern(now: now)
+        #expect(model.pattern?.window == DateInterval(start: now.addingTimeInterval(-WeeklyPattern.lookback), end: now))
+        let unsupported = InsightsModel(history: repository, reportScan: scan, supportsReports: false)
+        await unsupported.load(now: now)
+        #expect(scans.withLock { $0.count } == 1)
+        #expect(unsupported.crashes == nil)
+    }
 }

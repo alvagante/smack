@@ -56,6 +56,9 @@ enum TimelineSources {
         }
     }
 
+    /// Diagnostic report file types, kernel panics included.
+    static let reportExtensions: Set<String> = ["ips", "crash", "hang", "spin", "diag", "panic"]
+
     static func reports(in window: DateInterval,
                         folders: [URL] = [FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports"),
                                           URL(fileURLWithPath: "/Library/Logs/DiagnosticReports")],
@@ -68,7 +71,7 @@ enum TimelineSources {
                 scanned += 1
                 if Task.isCancelled { return false }
                 if scanned > 5_000 { unavailable = true; return false }
-                guard ["ips", "crash", "hang", "spin", "diag"].contains(url.pathExtension.lowercased()),
+                guard reportExtensions.contains(url.pathExtension.lowercased()),
                       let date = files.modified(url.path), window.contains(date) else { return true }
                 events.append(.make(kind: .diagnosticReport, timestamp: date, subject: url.lastPathComponent,
                                     severity: .notice, details: ["path": url.path, "timestamp": "File modification time"],

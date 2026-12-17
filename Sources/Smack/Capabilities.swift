@@ -28,4 +28,6 @@ enum Capabilities {
     static var supportsPowerAssertions: Bool { flavor == .direct }
     static var supportsProfiling: Bool { flavor == .direct }
     static var supportsProcessTermination: Bool { flavor == .direct }
+    /// The sandbox cannot list ~/Library/Logs/DiagnosticReports or /Library/Logs/DiagnosticReports.
+    static var supportsDiagnosticReports: Bool { flavor == .direct }
 }

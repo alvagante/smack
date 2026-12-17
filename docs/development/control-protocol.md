@@ -118,6 +118,7 @@ New operations:
 | who | port (required), limit, history | Cached rows owning that port; notFound when absent. With history true: listener intervals from Activity Events (fields port, pid, address, scope, from, until, coverageStart) |
 | agents | limit | Cached live sessions, no process arguments |
 | baseline | action, name, sections, base, against, strict, format | See below |
+| insights | action (section: summary, disk, churn, destinations, crashes, pattern), since, until, metric, limit | Insights records from stored history. since/until only for disk, churn, crashes and pattern (at most 31 days); metric only for pattern. unavailable with metadata message "Off: …" when the recording is off and nothing is stored. Added in 1.4.0 without a version bump; older apps answer unsupportedOperation, or invalidRequest when a section is given |
 
 Requests are capped at 64 KiB and reject fields outside the explicit per-operation allowlist.
 Responses are capped at 48 MiB; oversized envelopes return responseTooLarge. Baseline documents

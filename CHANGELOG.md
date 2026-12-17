@@ -6,6 +6,9 @@ All notable changes to Smack are documented in this file.
 
 ### Added
 
+- **Crash Trends:** Insights counts the diagnostic reports macOS wrote in the range per program, with hourly or daily bars, kinds (crash, hang, resource limit, Jetsam, fault, kernel panic) read from the file name and the latest report one right-click away (Direct Build only). One listing of the two DiagnosticReports folders per Insights load, the same bounded scan the Timeline uses (5,000 entries per folder, no file opened); nothing while the Page is hidden, nothing stored. Release measurement pending.
+- **Weekly Pattern:** Insights shows the average CPU, memory pressure, disk write or network receive rate per local weekday and hour over up to the last four weeks, as far as Historical Data retention reaches (7 days by default, so each cell is one hour until retention is at least 14 days), blank where no hour was recorded. One hourly aggregate query (at most 672 rows) when Insights opens or the metric changes; the range picker does not reload it. On a copy of a real 318 MB history (about 14 days) it takes 30 ms cold, 10 ms warm. Release measurement pending.
+- **`smack insights`:** prints the Insights page from stored history: `summary` (the Summary digest), `disk`, `churn`, `destinations`, `crashes` and `pattern`, with `--since`, `--until` and `--metric` where they apply. Off recordings answer "Off". Runs the Page's queries only when asked; no new background work or writes.
 - **Last night on Battery:** charge lost, time asleep, number of wakes and the programs active while awake, from macOS battery history and Smack's sleep events and process history. Unavailable when there was no sleep, no charge level near either end or the Mac charged. Two bounded queries when the Battery page opens.
 - **Agent session footprint:** Agent Sessions show estimated CPU time, peak memory, bytes read and written and the time observed, and the ended event keeps them (about 200 bytes per ended session, no new table). Five numbers per live session and a few additions per process sample. Measured together with Keeping this Mac awake, below.
 - **Period compare:** a Compare with previous switch on Historical Data overlays the preceding window of the same length as a dashed line, with the change in average and peak and the share of each window that has samples. System metrics only; 7 days needs 14 days of retention. No cost while off; one more range query per metric when on.
@@ -21,6 +24,7 @@ All notable changes to Smack are documented in this file.
 
 ### Fixed
 
+- **Timeline reports:** kernel panic reports (`.panic`) are now listed with the other diagnostic reports.
 - **Agents to look for:** a turned-off agent is no longer tracked as a running session, recorded on the Activity Timeline, listed by `smack agents` or read from its transcripts. Changing the list restarts session tracking, which drops the Recently ended entries. No new background work or writes.
 - **Command line masking:** values of credential headers (`Authorization`, `Cookie`, API key headers), `--apikey` and passwords inside URLs are now masked. Positional arguments and tool-specific options such as `-p` and `-u` are still shown.
 - **Command line reveal help:** states that Launch Context shows arguments regardless of the Setting.

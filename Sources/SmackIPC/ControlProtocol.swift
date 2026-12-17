@@ -6,6 +6,8 @@ public enum ControlProtocol {
     public static let requestLimit = 64 * 1024
     public static let responseLimit = 48 * 1024 * 1024
     public static let clientLimit = 8
+    /// `smack insights` sections; nil means summary.
+    public static let insightSections: Set<String> = ["summary", "disk", "churn", "destinations", "crashes", "pattern"]
 }
 
 /// Explicit field allowlist. The only controls affect alert delivery.
@@ -60,7 +62,8 @@ public struct ControlRequest: Codable, Sendable {
               duration == nil || (duration!.isFinite && (1...604800).contains(duration!)),
               (search?.utf8.count ?? 0) <= 256, (kinds?.count ?? 0) <= 64,
               follow != true || op == "events",
-              action == nil || (op == "alerts" && ["pause", "resume", "snooze"].contains(action!)) || (op == "baseline" && ["create", "list", "diff", "export"].contains(action!)),
+              action == nil || (op == "alerts" && ["pause", "resume", "snooze"].contains(action!)) || (op == "baseline" && ["create", "list", "diff", "export"].contains(action!))
+                || (op == "insights" && ControlProtocol.insightSections.contains(action!)),
               ruleID == nil || (op == "alerts" && action == "snooze" && UUID(uuidString: ruleID!) != nil),
               action != "snooze" || (ruleID != nil && duration != nil),
               duration == nil || (action == "pause" || action == "snooze"),
@@ -76,13 +79,19 @@ public struct ControlRequest: Codable, Sendable {
                   format == nil || (action == "export" && format == "facts"),
                   action != "create" && action != "list" || base == nil else { throw ControlError.invalidRequest }
         }
+        if op == "insights" {
+            let section = action ?? "summary"
+            guard metric == nil || section == "pattern",
+                  since == nil && until == nil || !["summary", "destinations"].contains(section) else { throw ControlError.invalidRequest }
+        }
         guard op != "who" || port != nil else { throw ControlError.invalidRequest }
         let allowed: [String: Set<String>] = [
             "baseline": ["action", "name", "sections", "base", "against", "strict", "format"],
             "ps": ["sort", "app"], "ports": ["port"], "who": ["port", "history"], "open": ["url"],
             "events": ["since", "until", "kinds", "search", "follow"],
             "history": ["since", "until", "metric", "resolution"],
-            "alerts": ["action", "ruleID", "duration"]]
+            "alerts": ["action", "ruleID", "duration"],
+            "insights": ["action", "since", "until", "metric"]]
         let supplied = Set([(sort != nil, "sort"), (app != nil, "app"), (port != nil, "port"),
             (url != nil, "url"), (since != nil, "since"), (until != nil, "until"),
             (kinds != nil, "kinds"), (search != nil, "search"), (follow != nil, "follow"),

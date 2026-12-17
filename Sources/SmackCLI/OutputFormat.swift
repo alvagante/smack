@@ -20,6 +20,12 @@ enum CLIOutputFormat: String {
         case "ports": names = "port pid address scope protocol timestamp clientCount clients"
         case "events": names = "kind timestamp severity"
         case "history": names = "timestamp average peak resolutionSeconds"
+        case "insights-summary": names = "from until peakCPUPercent peakPressure topCPUProgram topCPUPercent topWriterProgram topWriterBytes bytesWritten alertsFired baselineDrifts postureChanges startupChanges newListeners restartsOften newExternalPrograms"
+        case "insights-disk": names = "bytesWritten sharePercent from until lowerBound"
+        case "insights-churn": names = "path starts startsPerHour launchdStarts matchedExits averageLifetimeSeconds shortLived restartsOften"
+        case "insights-destinations": names = "program host ports firstSeen connections newProgram coverageStart"
+        case "insights-crashes": names = "total crash hang resource jetsam fault panic latest latestPath"
+        case "insights-pattern": names = "metric weekday hours " + (0..<24).map { String(format: "h%02d", $0) }.joined(separator: " ")
         case "startup": names = "timestamp category enabled path program includedCategories includesBackgroundTasks"
         case "alerts": names = "enabled evaluationEnabled state lastFired deliverySnoozedUntil pausedUntil"
         case "posture": names = "status area reason timestamp"
