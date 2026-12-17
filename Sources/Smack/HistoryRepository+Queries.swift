@@ -197,18 +197,6 @@ extension HistoryRepository {
         }
     }
 
-    func processNames() throws -> [(id: String, name: String)] {
-        try withStatement("SELECT id, name FROM processes ORDER BY id") { statement in
-            var result: [(id: String, name: String)] = []
-            while true {
-                let code = sqlite3_step(statement)
-                if code == SQLITE_DONE { return result }
-                guard code == SQLITE_ROW else { throw sqliteError(code: code) }
-                result.append((stringColumn(statement, index: 0), stringColumn(statement, index: 1)))
-            }
-        }
-    }
-
     func readPoints(sql: String, bind: (OpaquePointer) throws -> Void) throws -> [HistoricalPoint] {
         try withStatement(sql) { statement in
             try bind(statement)

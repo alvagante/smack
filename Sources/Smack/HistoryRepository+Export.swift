@@ -18,22 +18,7 @@ extension HistoryRepository {
                 ))
             }
         }
-        let processes = try processNames()
-        for process in processes {
-            for metric in ProcessMetric.allCases {
-                for point in try processSeries(processID: process.id, metric: metric, from: .distantPast) {
-                    records.append(HistoryExportRecord(
-                        kind: "process",
-                        processID: process.id,
-                        processName: process.name,
-                        metric: metric.rawValue,
-                        timestamp: point.timestamp.timeIntervalSince1970,
-                        average: point.average,
-                        peak: point.peak
-                    ))
-                }
-            }
-        }
+        try appendProcessRecords(to: &records)
         records.sort {
             if $0.timestamp != $1.timestamp { return $0.timestamp < $1.timestamp }
             if $0.kind != $1.kind { return $0.kind < $1.kind }
@@ -64,6 +49,43 @@ extension HistoryRepository {
             let eventsURL = url.deletingLastPathComponent()
                 .appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-events.csv")
             try Data(csv(events: exportedEvents).utf8).write(to: eventsURL, options: .atomic)
+        }
+    }
+
+    /// Every process row in one query, instead of one query per process and metric. Columns are generated from
+    /// `ProcessMetric.allCases`, so the average and peak of each metric stay aligned with its name.
+    private func appendProcessRecords(to records: inout [HistoryExportRecord]) throws {
+        let metrics = ProcessMetric.allCases
+        let rawColumns = metrics.map { "s.\($0.columns.raw)" }.joined(separator: ", ")
+        let averages = metrics.map { "m.\($0.columns.total) / m.sample_count" }.joined(separator: ", ")
+        let peaks = metrics.map { "m.\($0.columns.peak)" }.joined(separator: ", ")
+        try withStatement("""
+            SELECT p.id, p.name, s.timestamp, \(rawColumns), \(rawColumns)
+            FROM process_samples s JOIN processes p ON p.key = s.process_key
+            UNION ALL
+            SELECT p.id, p.name, m.timestamp, \(averages), \(peaks)
+            FROM process_minutes m JOIN processes p ON p.key = m.process_key
+            """) { statement in
+            let peakOffset = Int32(3 + metrics.count)
+            while true {
+                let code = sqlite3_step(statement)
+                if code == SQLITE_DONE { return }
+                guard code == SQLITE_ROW else { throw sqliteError(code: code) }
+                let processID = stringColumn(statement, index: 0)
+                let processName = stringColumn(statement, index: 1)
+                let timestamp = sqlite3_column_double(statement, 2)
+                for (offset, metric) in metrics.enumerated() {
+                    records.append(HistoryExportRecord(
+                        kind: "process",
+                        processID: processID,
+                        processName: processName,
+                        metric: metric.rawValue,
+                        timestamp: timestamp,
+                        average: sqlite3_column_double(statement, Int32(3 + offset)),
+                        peak: sqlite3_column_double(statement, peakOffset + Int32(offset))
+                    ))
+                }
+            }
         }
     }
 }

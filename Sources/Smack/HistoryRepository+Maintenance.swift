@@ -40,15 +40,15 @@ extension HistoryRepository {
 
         try flush()
         try transaction {
-            try execute("DELETE FROM system_samples WHERE timestamp < \(expirationCutoff.timeIntervalSince1970)")
-            try execute("DELETE FROM system_minutes WHERE timestamp < \(expirationCutoff.timeIntervalSince1970)")
-            try execute("DELETE FROM process_samples WHERE timestamp < \(expirationCutoff.timeIntervalSince1970)")
-            try execute("DELETE FROM process_minutes WHERE timestamp < \(expirationCutoff.timeIntervalSince1970)")
-            try execute("DELETE FROM process_minutes WHERE timestamp < \(processMinuteCutoff.timeIntervalSince1970)")
+            try delete(from: "system_samples", before: expirationCutoff.timeIntervalSince1970)
+            try delete(from: "system_minutes", before: expirationCutoff.timeIntervalSince1970)
+            try delete(from: "process_samples", before: expirationCutoff.timeIntervalSince1970)
+            try delete(from: "process_minutes", before: expirationCutoff.timeIntervalSince1970)
+            try delete(from: "process_minutes", before: processMinuteCutoff.timeIntervalSince1970)
             try downsampleSystemSamples(olderThan: fullResolutionCutoff)
             try downsampleProcessSamples(olderThan: fullResolutionCutoff)
-            try execute("DELETE FROM system_samples WHERE timestamp < \(fullResolutionCutoff.timeIntervalSince1970)")
-            try execute("DELETE FROM process_samples WHERE timestamp < \(fullResolutionCutoff.timeIntervalSince1970)")
+            try delete(from: "system_samples", before: fullResolutionCutoff.timeIntervalSince1970)
+            try delete(from: "process_samples", before: fullResolutionCutoff.timeIntervalSince1970)
             try removeProcessesWithoutSamples()
         }
         try pruneEvents(settings: settings, now: now)
@@ -202,7 +202,7 @@ extension HistoryRepository {
         let compactionCutoff = now.addingTimeInterval(-3_600)
         try transaction {
             try downsampleProcessSamples(olderThan: compactionCutoff)
-            try execute("DELETE FROM process_samples WHERE timestamp < \(compactionCutoff.timeIntervalSince1970)")
+            try delete(from: "process_samples", before: compactionCutoff.timeIntervalSince1970)
         }
         var passes = 0
         for tables in [["process_samples", "process_minutes"], ["events"], ["system_samples", "system_minutes"]] {
@@ -213,7 +213,7 @@ extension HistoryRepository {
                 let share = Int(Double(rows) * Double(used - target) / Double(used))
                 guard let cutoff = try oldestPruneCutoff(in: tables, batchRows: max(batchRows, share)) else { break }
                 try transaction {
-                    for table in tables { try execute("DELETE FROM \(table) WHERE timestamp <= \(cutoff)") }
+                    for table in tables { try delete(from: table, before: cutoff, inclusive: true) }
                     try removeProcessesWithoutSamples()
                 }
                 passes += 1
@@ -221,6 +221,14 @@ extension HistoryRepository {
         }
         if try databaseSize() > fileLimit { try compactFile() }
         return passes
+    }
+
+    /// Deletes rows older than `cutoff` with the timestamp bound as a parameter, so its text form never matters.
+    private func delete(from table: String, before cutoff: Double, inclusive: Bool = false) throws {
+        try withStatement("DELETE FROM \(table) WHERE timestamp \(inclusive ? "<=" : "<") ?") { statement in
+            bind(cutoff, at: 1, to: statement)
+            try step(statement)
+        }
     }
 
     /// Bytes held by live pages; unlike the file size it drops as soon as rows are deleted.
