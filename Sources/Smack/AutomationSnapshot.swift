@@ -162,6 +162,12 @@ enum AutomationSnapshot {
         guard let store else { return ControlResponse(error: .unavailable) }
         if request.op == "baseline" { return await baselineResponse(request, store: store) }
         if request.op == "who", request.history == true { return await portHistoryResponse(request, store: store) }
+        if request.op == "insights" {
+            return await InsightsControl.response(request, history: store.insights.history,
+                sources: InsightsSources(settings: store.settingsStore.settings),
+                supportsDestinations: InsightsModel.supportsDestinations, supportsReports: store.insights.supportsReports,
+                scan: { TimelineSources.reports(in: $0) })
+        }
         if request.op == "events" || request.op == "history" {
             let end = request.until.map(Date.init(timeIntervalSince1970:)) ?? Date()
             let start = request.since.map(Date.init(timeIntervalSince1970:)) ?? end.addingTimeInterval(-3600)

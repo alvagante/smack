@@ -23,6 +23,7 @@ Turn the CLI, Shortcuts actions and `smack://` links on or off in Settings > Aut
 | `agents` | Live AI coding-agent sessions |
 | `events` | Timeline events (`--since`, `--until`, `--kinds`, `--search`, `--follow`) |
 | `history` | Stored metric history (`--metric`, `--since`, `--until`, `--resolution SECONDS`) |
+| `insights [SECTION]` | The Insights page from stored history: `summary` (default), `disk`, `churn`, `destinations`, `crashes`, `pattern` |
 | `startup` | Startup items |
 | `posture` | Security check results |
 | `alerts` | Alert rules; `alerts pause [DURATION]`, `alerts resume`, `alerts snooze RULE_UUID DURATION` |
@@ -35,6 +36,20 @@ Panel is closed, so shorter ones are missed, and coverage starts at the oldest e
 reads `before <coverageStart>` when no opening was recorded. `until` reads `still open` when the latest port
 snapshot confirms the listener, and `end unknown` otherwise. A Smack without this command answers
 `invalidRequest`.
+
+`smack insights` runs the same bounded queries as the Insights page, only when asked:
+
+| Section | Rows | Range |
+|---|---|---|
+| `summary` | One record: the Summary digest of the last 24 hours | fixed |
+| `disk` | Programs by bytes written (logical writes; `lowerBound` when only the busiest processes are stored) | `--since`, default 24 hours |
+| `churn` | Programs by starts, with `restartsOften` | `--since`, default 24 hours |
+| `destinations` | Program and public host pairs first seen (Direct Build only) | last 24 hours, fixed |
+| `crashes` | Diagnostic reports per program, by kind from the file name, with the latest report | `--since`, default 24 hours |
+| `pattern` | Seven rows, Monday first: average of `--metric` (default `cpu`) for hours `h00` to `h23`; empty when not recorded | `--since`, default 28 days |
+
+Ranges are at most 31 days. A section whose recording is off and that has nothing stored answers
+`unavailable` with `Off: …`. A Smack without this command answers `unsupportedOperation` (or `invalidRequest` when a section is given), and the CLI says to update Smack.
 
 History metrics: `cpu`, `memoryUsedBytes`, `memoryPressure`, `swapUsedBytes`, `gpuUtilization`,
 `networkReceiveRate`, `networkSendRate`, `diskReadRate`, `diskWriteRate`.
@@ -67,6 +82,8 @@ smack ps --format csv > processes.csv
 smack events --since 1h --kinds postureChanged,persistenceFileChanged
 smack events --follow --format tsv > events.tsv
 smack history --metric cpu --since 1h --resolution 60
+smack insights crashes --since 7d
+smack insights pattern --metric diskWriteRate --format csv > pattern.csv
 smack alerts pause 1h
 smack open smack://security
 ```

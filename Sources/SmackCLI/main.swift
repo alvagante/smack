@@ -41,8 +41,8 @@ private struct CLIInvocation {
         if let index = args.firstIndex(of: "--socket"), index + 1 < args.count {
             paths = [args[index + 1]]; args.removeSubrange(index...index + 1)
         }
-        guard let op = args.first, ["baseline", "status", "ps", "apps", "ports", "devservers", "agents", "who", "events", "history", "startup", "posture", "alerts", "open"].contains(op) else {
-            fputs("Usage: smack <baseline|status|ps|apps|ports|devservers|agents|who|events|history|startup|posture|alerts|open> [--json | --format table|json|csv|tsv] [--socket path] [--limit N] [--port N]\n       smack who PORT [--history]  (history covers listeners sampled while Smack ran; short ones are missed)\n       smack baseline export ID [--format facts] [-o FILE]\n", stderr)
+        guard let op = args.first, ["baseline", "status", "ps", "apps", "ports", "devservers", "agents", "who", "events", "history", "insights", "startup", "posture", "alerts", "open"].contains(op) else {
+            fputs("Usage: smack <baseline|status|ps|apps|ports|devservers|agents|who|events|history|insights|startup|posture|alerts|open> [--json | --format table|json|csv|tsv] [--socket path] [--limit N] [--port N]\n       smack who PORT [--history]  (history covers listeners sampled while Smack ran; short ones are missed)\n       smack insights [summary|disk|churn|destinations|crashes|pattern] [--since D] [--until T] [--metric M]\n       smack baseline export ID [--format facts] [-o FILE]\n", stderr)
             return usageError
         }
         args.removeFirst()
@@ -61,6 +61,7 @@ private struct CLIInvocation {
             args.removeFirst()
         }
         if op == "open", !args.isEmpty { request.url = args.removeFirst() }
+        if op == "insights", let section = args.first, !section.hasPrefix("-") { request.action = args.removeFirst() }
         if op == "alerts", let action = args.first, ["pause", "resume", "snooze"].contains(action) {
             request.action = args.removeFirst()
             if action == "snooze" {
@@ -168,6 +169,9 @@ private struct CLIInvocation {
                     if error == .invalidRequest, request.history == true {
                         fputs("This Smack does not support --history; update Smack.\n", stderr)
                     }
+                    if op == "insights", response.metadata?["message"] == nil, error == .unsupportedOperation || (error == .invalidRequest && request.action != nil) {
+                        fputs("This Smack may not support insights; update Smack.\n", stderr)
+                    }
                     fputs("\(error.rawValue) (app protocol \(response.version), CLI protocol \(request.version))\n", stderr)
                     return error == .unsupportedVersion && !baselineInvocation ? 4 : 1
                 }
@@ -185,7 +189,7 @@ private struct CLIInvocation {
                     }
                     return response.metadata?["drift"] == "true" ? 2 : 0
                 }
-                let columns = request.history == true ? "who-history" : op
+                let columns = request.history == true ? "who-history" : op == "insights" ? "insights-\(request.action ?? "summary")" : op
                 if !printedHeader {
                     printedHeader = true
                     if let header = format.header(op: columns) { print(header, terminator: format.lineEnding) }

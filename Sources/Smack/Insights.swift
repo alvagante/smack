@@ -37,6 +37,25 @@ struct NamedValue: Sendable, Equatable {
     var value: Double
 }
 
+/// Local-time buckets shared by the Insights cards: key `floor((timestamp + utcOffset) / bucket)`.
+enum InsightsBuckets {
+    static func key(_ date: Date, bucket: TimeInterval, utcOffset: TimeInterval) -> Int {
+        Int(((date.timeIntervalSince1970 + utcOffset) / bucket).rounded(.down))
+    }
+
+    static func keys(window: DateInterval, bucket: TimeInterval, utcOffset: TimeInterval) -> ClosedRange<Int> {
+        let first = key(window.start, bucket: bucket, utcOffset: utcOffset)
+        return first...max(first, key(window.end, bucket: bucket, utcOffset: utcOffset))
+    }
+
+    static func starts(_ keys: ClosedRange<Int>, bucket: TimeInterval, utcOffset: TimeInterval) -> [Date] {
+        keys.map { Date(timeIntervalSince1970: Double($0) * bucket - utcOffset) }
+    }
+
+    /// Hourly up to two days, daily beyond, as the 24h and 7d ranges use.
+    static func size(for window: DateInterval) -> TimeInterval { window.duration <= 2 * 86_400 ? 3_600 : 86_400 }
+}
+
 // MARK: Disk write ledger
 
 /// Bytes written per program, bucketed in local time. Process counters are logical writes (including writes
@@ -68,9 +87,9 @@ struct DiskWriteLedger: Sendable, Equatable {
 
     static func make(cells: [Cell], window: DateInterval, bucket: TimeInterval, utcOffset: TimeInterval,
                      systemTotal: Double?, limit: Int = rowLimit) -> DiskWriteLedger {
-        let first = Int(((window.start.timeIntervalSince1970 + utcOffset) / bucket).rounded(.down))
-        let last = max(first, Int(((window.end.timeIntervalSince1970 + utcOffset) / bucket).rounded(.down)))
-        let count = last - first + 1
+        let keys = InsightsBuckets.keys(window: window, bucket: bucket, utcOffset: utcOffset)
+        let first = keys.lowerBound
+        let count = keys.count
         var byName: [String: [Double]] = [:]
         for cell in cells where cell.bytes > 0 {
             let index = min(max(cell.bucket - first, 0), count - 1)
@@ -78,7 +97,7 @@ struct DiskWriteLedger: Sendable, Equatable {
         }
         let unsorted: [Row] = byName.map { name, buckets in Row(name: name, total: buckets.reduce(0, +), buckets: buckets) }
         let all = unsorted.sorted { lhs, rhs in lhs.total == rhs.total ? lhs.name < rhs.name : lhs.total > rhs.total }
-        let starts: [Date] = (first...last).map { key in Date(timeIntervalSince1970: Double(key) * bucket - utcOffset) }
+        let starts = InsightsBuckets.starts(keys, bucket: bucket, utcOffset: utcOffset)
         let total: Double = all.reduce(0) { sum, row in sum + row.total }
         return DiskWriteLedger(
             window: window,

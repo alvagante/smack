@@ -8,6 +8,8 @@ struct InsightsView: View {
     @State private var diskExpanded = true
     @State private var churnExpanded = true
     @State private var destinationsExpanded = true
+    @State private var crashesExpanded = true
+    @State private var patternExpanded = true
 
     init(store: MonitorStore) {
         self.store = store
@@ -36,18 +38,23 @@ struct InsightsView: View {
                     .buttonStyle(.link)
                     diskCard
                     churnCard
+                    if model.supportsReports { crashesCard }
+                    patternCard
                     if InsightsModel.supportsDestinations { destinationsCard }
                 }
                 .padding([.horizontal, .bottom])
             }
         }
         .task(id: model.range) { await model.load() }
+        .task(id: model.patternMetric) { await model.loadPattern() }
     }
 
     private func setExpanded(_ expanded: Bool) {
         diskExpanded = expanded
         churnExpanded = expanded
         destinationsExpanded = expanded
+        crashesExpanded = expanded
+        patternExpanded = expanded
     }
 
     private var header: some View {
@@ -59,7 +66,12 @@ struct InsightsView: View {
                 ForEach(InsightsRange.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
-            RefreshButton(isLoading: model.loading, hint: "Read history again") { Task { await model.load() } }
+            RefreshButton(isLoading: model.loading, hint: "Read history again") {
+                Task {
+                    await model.load()
+                    await model.loadPattern()
+                }
+            }
         } overview: {
             ResourceStatsRow(stats: stats)
         }
@@ -72,6 +84,10 @@ struct InsightsView: View {
             ResourceStat(title: "Restarts often", systemImage: "arrow.triangle.2.circlepath", value: model.churn.filter(\.restartsOften).count.formatted(),
                          detail: "programs", help: "Started by launchd repeatedly with short lifetimes, outside system paths.", color: .orange),
         ]
+        if model.supportsReports {
+            stats.append(ResourceStat(title: "Reports", systemImage: "exclamationmark.triangle", value: model.crashes.map { $0.total.formatted() } ?? "—",
+                                      detail: model.range == .day ? "last 24h" : "last 7d", help: "Diagnostic reports macOS wrote in the range: crashes, hangs, resource limits and panics.", color: .red))
+        }
         if InsightsModel.supportsDestinations {
             stats.append(ResourceStat(title: "New hosts", systemImage: "globe", value: model.destinations.map { $0.newHostCount.formatted() } ?? "—",
                                       detail: "last 24h", help: "Public hosts each program reached for the first time in the last 24 hours.", color: .cyan))
@@ -160,6 +176,82 @@ struct InsightsView: View {
 
     private func perHour(_ starts: Int) -> String {
         "\((Double(starts) / model.range.rawValue).formatted(.number.precision(.fractionLength(1))))/h"
+    }
+
+    // MARK: Crash Trends
+
+    private var crashesCard: some View {
+        InsightsCard(title: "Crash trends", systemImage: "exclamationmark.triangle", color: .red,
+                     summary: model.crashes.map { "\($0.total) reports · \($0.programCount) programs" } ?? "Unavailable",
+                     caption: crashesCaption, isExpanded: $crashesExpanded) {
+            if let trends = model.crashes, !trends.rows.isEmpty {
+                let maximum = Double(trends.rows.flatMap(\.buckets).max() ?? 0)
+                ForEach(trends.rows) { row in
+                    programLink(name: row.name) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.name).lineLimit(1).truncationMode(.middle)
+                            HStack(spacing: 4) {
+                                ForEach(CrashTrends.Kind.allCases.filter { row.kinds[$0] != nil }, id: \.self) { kind in
+                                    DetailBadge(text: "\(row.kinds[kind] ?? 0) \(kind.title.lowercased())", color: kind == .crash || kind == .panic ? .red : .secondary)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        BucketBars(values: row.buckets.map(Double.init), maximum: maximum, color: .red)
+                            .frame(width: 140, height: 18)
+                            .help(zip(trends.bucketStarts, row.buckets).map { "\($0.formatted(bucketFormat)): \($1)" }.joined(separator: "\n"))
+                        Text(row.total.formatted()).monospacedDigit().frame(width: 40, alignment: .trailing)
+                        Text(row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                            .help("Latest report: \(row.latest.formatted(date: .abbreviated, time: .shortened))")
+                    }
+                    .contextMenu {
+                        Button("Open Latest Report") { NSWorkspace.shared.open(URL(fileURLWithPath: row.latestPath)) }
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: row.latestPath)]) }
+                    }
+                }
+                if trends.programCount > trends.rows.count {
+                    Text("+\(trends.programCount - trends.rows.count) programs with fewer reports not listed").font(.caption).foregroundStyle(.secondary)
+                }
+            } else if !model.loading {
+                Text("No diagnostic reports in this range.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var crashesCaption: String {
+        var text = "Diagnostic reports macOS wrote in the range, from the user and system DiagnosticReports folders. Kinds come from the file name; reports are not opened. A resource limit report means the program went over a CPU or disk write limit, not that it crashed; a fault was not fatal. Right-click a program to open its latest report."
+        if let message = model.crashes?.message { text += " " + message }
+        return text
+    }
+
+    private var bucketFormat: Date.FormatStyle {
+        model.range == .day ? .dateTime.hour() : .dateTime.weekday(.abbreviated).day()
+    }
+
+    // MARK: Weekly pattern
+
+    private var patternCard: some View {
+        InsightsCard(title: "Weekly pattern", systemImage: "calendar", color: .indigo,
+                     summary: model.pattern.map { $0.isEmpty ? "No samples" : "\($0.metric.title) · \($0.coveredDays) days recorded" } ?? "Unavailable",
+                     caption: patternCaption, isExpanded: $patternExpanded) {
+            Picker("Metric", selection: $model.patternMetric) {
+                ForEach(WeeklyPattern.metrics) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            if let pattern = model.pattern, !pattern.isEmpty {
+                WeeklyPatternGrid(pattern: pattern)
+            } else if model.pattern != nil {
+                Text("No system history in the last four weeks.").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var patternCaption: String {
+        var text = "Average per local weekday and hour over the last four weeks of system history; the range above does not apply. Blank cells have no samples."
+        if let pattern = model.pattern, !pattern.isEmpty, pattern.coveredDays < 14 {
+            text += " Only \(pattern.coveredDays) days are recorded, so each cell is mostly a single hour; longer Historical Data retention makes it a pattern."
+        }
+        return text
     }
 
     // MARK: Destinations
@@ -366,6 +458,60 @@ private struct BucketBars: View {
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// 7 × 24 cells shaded by the metric; blank where no hour was recorded.
+private struct WeeklyPatternGrid: View {
+    let pattern: WeeklyPattern
+    private let calendar = Calendar.current
+
+    var body: some View {
+        let color = pattern.metric.color
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 2) {
+                Text("").frame(width: 34)
+                ForEach(0..<24, id: \.self) { hour in
+                    Text(hour % 6 == 0 ? "\(hour)" : "").font(.caption2).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            ForEach(pattern.weekdayOrder, id: \.self) { weekday in
+                HStack(spacing: 2) {
+                    Text(calendar.shortWeekdaySymbols[weekday - 1]).font(.caption2).foregroundStyle(.secondary)
+                        .frame(width: 34, alignment: .leading)
+                    ForEach(0..<24, id: \.self) { hour in
+                        let cell = pattern.cell(weekday: weekday, hour: hour)
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(cell.average.map { color.opacity(0.12 + 0.88 * pattern.intensity($0)) } ?? Color.secondary.opacity(0.06))
+                            .frame(maxWidth: .infinity, minHeight: 14, maxHeight: 14)
+                            .help(help(cell, weekday: weekday, hour: hour))
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private func help(_ cell: WeeklyPattern.Cell, weekday: Int, hour: Int) -> String {
+        let when = "\(calendar.weekdaySymbols[weekday - 1]) \(String(format: "%02d:00", hour))"
+        guard let average = cell.average else { return "\(when): no samples" }
+        let peak = cell.peak.map { " · peak \(pattern.metric.format($0))" } ?? ""
+        return "\(when): average \(pattern.metric.format(average))\(peak) · \(cell.hours) \(cell.hours == 1 ? "hour" : "hours") recorded"
+    }
+
+    private var accessibilitySummary: String {
+        var busiest: (weekday: Int, hour: Int, value: Double)?
+        for weekday in 1...7 {
+            for hour in 0..<24 {
+                if let value = pattern.cell(weekday: weekday, hour: hour).average, value > (busiest?.value ?? -.infinity) {
+                    busiest = (weekday, hour, value)
+                }
+            }
+        }
+        guard let busiest else { return "Weekly pattern: no samples" }
+        return "Weekly pattern of \(pattern.metric.title), \(pattern.coveredDays) days recorded. Busiest: \(calendar.weekdaySymbols[busiest.weekday - 1]) \(busiest.hour):00, \(pattern.metric.format(busiest.value))."
     }
 }
 
