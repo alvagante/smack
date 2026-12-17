@@ -24,6 +24,10 @@ All notable changes to Smack are documented in this file.
 
 ### Fixed
 
+- **Per-process CPU on Apple silicon:** process CPU% was 41.67 times too low, because `proc_taskinfo` CPU times are Mach ticks (125/3 ns on Apple silicon), not nanoseconds. Every per-process and per-Application CPU figure changes: process lists, Resource Insights, alerts on process CPU, Agent Session Working/Idle and Session Footprint CPU time, and process Historical Data. History recorded before the fix stays at the old, low scale. More processes now exceed the 0.05% Idle Run threshold, so more process rows are written: on one Mac, 49 of 813 processes left the idle set on CPU alone (about 6%). Storage growth not yet measured. From PR #12 by @paonath.
+- **App Sandbox process memory:** the App Store Build shows other processes' resident size, labelled as such, instead of 0 B, and lists PIDs through sysctl instead of a denied `proc_listallpids` call on every sample. From PR #12 by @paonath.
+- **Application metadata on the main thread:** collectors await it on the main actor instead of blocking on `DispatchQueue.main.sync`, which could deadlock. User names use the reentrant `getpwuid_r`. A visible app nested inside another app's bundle keeps its own helpers. From PR #12 by @paonath.
+- **Panel placement** no longer crashes when no screen is attached. From PR #12 by @paonath.
 - **Standard Window on another Space:** opening the window from the Dock, `smack open` or a `smack://` URL while it sits on a Space you are not on no longer starts Live Data; it starts when the window comes into view. Before, Live Data then ran until the next visibility change, about 12 CPU seconds per 30 s on Insights against 4.4 on Summary (measured 2026-12-17).
 - **Insights redraw:** the Crash Trends rows and the Weekly Pattern grid are no longer rebuilt on every Live Data tick. Measured on screen, Insights costs 1.3 CPU seconds per 30 s more than Summary; a same-session comparison with the build before the fix is pending.
 - **Timeline reports:** kernel panic reports (`.panic`) are now listed with the other diagnostic reports.
@@ -33,6 +37,7 @@ All notable changes to Smack are documented in this file.
 
 ### Changed
 
+- **Less repeated work:** executable paths are cached per process instance; disk names, boot-fixed system facts and formatters are reused; Application totals are summed when processes change instead of on every read; listening ports match clients by process and port. The history export reads all processes in one query instead of 1 + 5 per process, and retention deletes bind their cutoffs. CI uses `actions/checkout@v6`. From PR #12 by @paonath. Release measurement pending.
 - **Version:** prepare 1.4.0 (build 14); Summary, About and baseline exports report the new version.
 - **Project Agents context:** each agent's file list starts collapsed; its name, file count and Show default context stay visible.
 - **Maximum events:** at the cap, the oldest process and connection events are deleted first, then the oldest of any kind. Sleep, listener, agent session and other rare events now last the whole event retention instead of being pushed out within days. The same number of rows is deleted; process and connection events go back slightly less far. No new Setting.
