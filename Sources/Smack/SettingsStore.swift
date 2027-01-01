@@ -11,8 +11,7 @@ final class SettingsStore: ObservableObject {
     static let storageKey = "collection-settings-v2"
     static let legacyStorageKey = "collection-settings-v1"
     private let key = SettingsStore.storageKey
-    /// Bundle identifier used up to 0.3.0. Its defaults domain is readable only outside the sandbox and only ever
-    /// held the v1 layout.
+    /// Bundle identifier used up to 0.3.0. Its defaults domain only ever held the v1 layout.
     static let legacyDefaultsDomain = "com.smack.monitor"
 
     init(defaults: UserDefaults = .standard, legacyDefaults: UserDefaults? = UserDefaults(suiteName: legacyDefaultsDomain),

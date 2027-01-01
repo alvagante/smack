@@ -33,9 +33,6 @@ struct MachineBaselineCollector: BaselineSectionCollector {
     }
 
     func collectLocally() async -> BaselineSection {
-        if Capabilities.isSandboxed && !["system", "apps"].contains(id) {
-            return .init(status: .unavailable, error: "Not available in this edition")
-        }
         do {
             switch id {
             case "system": return await systemSection()
@@ -123,7 +120,7 @@ struct MachineBaselineCollector: BaselineSectionCollector {
             return ["bundleID": app.bundleIdentifier ?? "", "path": app.path,
                     "version": app.version ?? "", "build": info["CFBundleVersion"] as? String ?? "",
                     "teamID": ProcessProvenanceResolver.signature(path: app.path).teamIdentifier ?? ""]
-        }, coverage: [Capabilities.isSandboxed ? "container" : "host"])
+        }, coverage: ["host"])
     }
 
     private func homebrewSection() async throws -> BaselineSection {

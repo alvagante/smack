@@ -14,7 +14,6 @@ enum SmackMain {
             Task.detached { exit(await BaselineWorker.run()) }
             dispatchMain()
         }
-#if !SMACK_APP_STORE
         if CommandLine.arguments == [CommandLine.arguments[0], "--diagnose-helper"] {
             Task.detached {
                 let client = PrivilegedSamplingClient()
@@ -29,7 +28,6 @@ enum SmackMain {
             }
             dispatchMain()
         }
-#endif
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--signature-metadata" {
             let info = ProcessProvenanceResolver.signature(path: CommandLine.arguments[2])
             if let data = try? JSONEncoder().encode(info) { FileHandle.standardOutput.write(data) }
@@ -48,18 +46,12 @@ enum SmackMain {
     }
 
     private static func diagnose() {
-        let pids = ProcessSampling.allProcessIdentifiers(preferSysctl: Capabilities.isSandboxed)
-        let records = ProcessSampling.records(
-            restrictUsageToCurrentProcess: Capabilities.isSandboxed
-        )
+        let pids = ProcessSampling.allProcessIdentifiers()
+        let records = ProcessSampling.records()
         let system = SystemCollector().collectSystemSample()
-        // The App Store Build has no port inspection; walking every descriptor would only collect sandbox denials.
-        let ports = Capabilities.supportsNetworkPortInspection ? {
-            let sockets = ProcessSockets.collect()
-            return NetworkPortCollector.snapshot(from: sockets.records, deniedProcessCount: sockets.deniedProcessCount)
-        }() : nil
-        print("flavor=\(Capabilities.flavor.rawValue)")
-        print("sandboxed=\(Capabilities.isSandboxed)")
+        let sockets = ProcessSockets.collect()
+        let ports = NetworkPortCollector.snapshot(from: sockets.records, deniedProcessCount: sockets.deniedProcessCount)
+        print("flavor=direct")
         print("pids=\(pids.count)")
         print("records=\(records.count)")
         print("recordsWithUsage=\(records.count { $0.physicalFootprint > 0 })")
@@ -73,24 +65,18 @@ enum SmackMain {
         print("memoryPressure=\(system.memory.pressure.rawValue)")
         print("swapUsed=\(system.memory.swapUsedBytes) swapTotal=\(system.memory.swapTotalBytes)")
         print("battery=\(system.battery != nil)")
-        print("ports=\(ports.map { String($0.ports.count) } ?? "unavailable")")
-        if let warning = ports?.warning { print("portsWarning=\(warning)") }
-#if SMACK_APP_STORE
-        print("helperStatus=unavailable")
-#else
+        print("ports=\(ports.ports.count)")
+        if let warning = ports.warning { print("portsWarning=\(warning)") }
         print("helperMode=\(PrivilegedHelperMode(identity: .current()))")
         print("helperServiceStatus=\(SMAppService.daemon(plistName: SmackIPC.daemonPlistName).status.rawValue)")
         print("helperLegacyInstalled=\(LegacyHelperInstaller.isInstalled)")
-#endif
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
-#if !SMACK_APP_STORE
     private var controlServer: ControlServer?
     private var controlSettingsObservation: AnyCancellable?
-#endif
     private var pendingNavigationURL: URL?
     private var statusItem: NSStatusItem!
     private var panelController: PanelController?
@@ -176,9 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             self.history = history
             let settingsStore = SettingsStore()
             let privilegedClient = PrivilegedSamplingClient()
-            let privilegedController = Capabilities.supportsPrivilegedSampling
-                ? PrivilegedSamplingController(client: privilegedClient)
-                : nil
+            let privilegedController = PrivilegedSamplingController(client: privilegedClient)
             let dispatcher = AlertDispatcher(notifier: SystemUserNotifier(), defaults: .standard)
             UNUserNotificationCenter.current().delegate = self
             UNUserNotificationCenter.current().setNotificationCategories([UNNotificationCategory(
@@ -241,10 +225,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             AutomationSnapshot.startedAt = Date()
             AutomationSnapshot.store = store
             AutomationSnapshot.openURL = { [weak self] in self?.openNavigationURL($0) }
-#if !SMACK_APP_STORE
             observeControlSocket(settingsStore)
-#endif
-            privilegedController?.prepare(enabled: settingsStore.settings.sampling.privilegedSampling)
+            privilegedController.prepare(enabled: settingsStore.settings.sampling.privilegedSampling)
             installActivityObservers(store: store)
             configureStatusItem()
             let nativeMenuBarStore = NativeMenuBarStore()
@@ -364,7 +346,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-#if !SMACK_APP_STORE
     func observeControlSocket(_ settings: SettingsStore, paths: [String] = ControlSocket.paths()) {
         controlSettingsObservation = settings.$settings.map(\.automation.controlSocketEnabled).removeDuplicates()
             .sink { [weak self] enabled in self?.setControlSocket(enabled: enabled, paths: paths) }
@@ -386,7 +367,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             store?.errorMessage = "Control socket unavailable: \(error.localizedDescription)"
         }
     }
-#endif
 
     /// Commits batched history before the process exits. The reply waits at most a few seconds, so a database busy
     /// with maintenance cannot hold up quitting.
@@ -406,11 +386,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func applicationWillTerminate(_ notification: Notification) {
         panelController?.rememberWindowFrame()
         store?.securityMonitoring.stop()
-#if !SMACK_APP_STORE
         controlSettingsObservation = nil
         controlServer?.stop()
         controlServer = nil
-#endif
         activityObservers?.remove()
         store?.setVisible(false)
         _ = UserDefaults.standard.synchronize()

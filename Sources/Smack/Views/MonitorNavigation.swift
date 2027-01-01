@@ -14,11 +14,7 @@ enum MonitorNavigation {
             MonitorNavigationSection(title: category.title, routes: category.catalog.filter { route in
                 switch route {
                 case .resource(.battery): hasBattery
-                case .security: Capabilities.supportsPostureChecks
-                case .networkPorts: Capabilities.supportsNetworkPortInspection
-                case .startupItems: Capabilities.supportsStartupItems
-                case .documents: !Capabilities.isSandboxed
-                default: SummaryPage.allCases.first { $0.route == route }.map { !Capabilities.isSandboxed && settings.shows($0) } ?? true
+                default: SummaryPage.allCases.first { $0.route == route }.map { settings.shows($0) } ?? true
                 }
             }, category: category)
         }.filter { !$0.routes.isEmpty }
@@ -101,7 +97,6 @@ extension AppRoute {
         case .project: .projects
         case .document: .documents
         case .agentSession: .agents
-        case .unavailable: nil
         default: self
         }
     }
@@ -134,7 +129,6 @@ extension AppRoute {
         case .systemDetails: "System details"
         case .security: "Security"
         case .baseline: "Baselines"
-        case .unavailable: "Unavailable"
         }
     }
 
@@ -171,7 +165,6 @@ extension AppRoute {
         case .systemDetails: "info.circle"
         case .security: "shield"
         case .baseline: "arrow.triangle.branch"
-        case .unavailable: "lock"
         }
     }
 

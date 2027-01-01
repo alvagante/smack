@@ -118,9 +118,7 @@ struct ApplicationDiagnosticsTab: View {
     }
 
     var body: some View {
-        if !Capabilities.supportsProfiling {
-            Text("Profiling runs macOS command-line tools, which the App Store build cannot launch.").foregroundStyle(.secondary)
-        } else if let process = selected {
+        if let process = selected {
             VStack(alignment: .leading, spacing: 10) {
                 controls(process)
                 ForEach(ProfileTool.allCases) { tool in

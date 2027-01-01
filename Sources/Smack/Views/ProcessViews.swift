@@ -195,7 +195,6 @@ struct ApplicationListView: View {
             if startup.inventory == nil { startup.load(includeBackgroundTasks: false) }
         }
         .task {
-            guard Capabilities.supportsNetworkPortInspection else { return }
             while !Task.isCancelled {
                 store.loadNetworkPorts()
                 try? await Task.sleep(for: Self.portsRefresh)
@@ -215,8 +214,7 @@ struct ApplicationListView: View {
         .font(.callout)
     }
 
-    /// Sandbox builds cannot read other processes' counters, so zero reads as unavailable.
-    static func wakeups(_ value: Double) -> String { Formatting.processWakeups(value) }
+    static func wakeups(_ value: Double) -> String { Formatting.wakeups(value) }
 
     private func rows(_ entries: [ApplicationListEntry]) -> [ApplicationListEntry] {
         ApplicationListReadings.sorted(entries.filter { ApplicationListReadings.matches($0, query: model.query) },
@@ -431,17 +429,13 @@ struct ProcessDetailView: View {
         } overview: {
             ResourceStatsRow(stats: [
                 ResourceStat(title: "CPU", systemImage: "cpu", value: Formatting.percent(process.cpuUsage), detail: "one core is 100%", color: .blue),
-                ResourceStat(title: "Memory", systemImage: "memorychip", value: unavailable(process.memoryBytes == 0, Formatting.bytes(process.memoryBytes)),
-                             detail: Capabilities.isSandboxed && process.identity.pid != getpid() ? "resident size" : "physical footprint", color: .purple),
+                ResourceStat(title: "Memory", systemImage: "memorychip", value: Formatting.bytes(process.memoryBytes),
+                             detail: "physical footprint", color: .purple),
                 ResourceStat(title: "Threads", systemImage: DetailSectionStyle.threads.systemImage, value: process.threadCount.formatted(), color: .indigo),
                 ResourceStat(title: "Energy", systemImage: "bolt.fill", value: process.energyImpact.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–",
                              detail: "impact", color: .yellow),
             ])
         }
-    }
-
-    private func unavailable(_ hidden: Bool, _ value: String) -> String {
-        Capabilities.isSandboxed && hidden ? "Unavailable in App Sandbox" : value
     }
 
     // MARK: Sections
@@ -488,13 +482,12 @@ struct ProcessDetailView: View {
                 .monitorSurface()
             DetailStatsGrid(stats: [
                 ResourceStat(title: "Disk read / write", systemImage: "internaldrive",
-                             value: unavailable(process.diskReadRate == 0 && process.diskWriteRate == 0,
-                                                "\(Formatting.rate(process.diskReadRate)) / \(Formatting.rate(process.diskWriteRate))"),
+                             value: "\(Formatting.rate(process.diskReadRate)) / \(Formatting.rate(process.diskWriteRate))",
                              color: .orange),
                 ResourceStat(title: "Network in / out", systemImage: "network", value: process.networkThroughput?.formatted ?? store.networkRateFallback, color: .cyan),
-                ResourceStat(title: "Interrupt wakeups", systemImage: "alarm", value: unavailable(process.wakeupsPerSecond == 0, Formatting.wakeups(process.interruptWakeupsPerSecond)),
+                ResourceStat(title: "Interrupt wakeups", systemImage: "alarm", value: Formatting.wakeups(process.interruptWakeupsPerSecond),
                              help: "Interrupt wakeups per second. Frequent wakeups keep the CPU out of low-power states.", color: .teal),
-                ResourceStat(title: "Idle wakeups", systemImage: "moon.zzz", value: unavailable(process.wakeupsPerSecond == 0, Formatting.wakeups(process.packageIdleWakeupsPerSecond)),
+                ResourceStat(title: "Idle wakeups", systemImage: "moon.zzz", value: Formatting.wakeups(process.packageIdleWakeupsPerSecond),
                              help: "Package idle wakeups per second.", color: .mint),
             ], color: .blue)
             recentActivity(process)

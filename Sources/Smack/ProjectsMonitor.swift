@@ -605,7 +605,6 @@ final class ProjectsMonitor: ObservableObject {
 
     /// A refresh requested while one runs is queued, so the last folders and depth always win.
     func refresh() async {
-        guard !Capabilities.isSandboxed else { return }
         guard !loading else { rerun = true; return }
         cancelMeasuring()
         cancelStatusLoading()
@@ -629,7 +628,7 @@ final class ProjectsMonitor: ObservableObject {
 
     /// Walks the discovered repositories in order, publishing each result so a long list shows progress.
     func measureSizes() async {
-        guard !Capabilities.isSandboxed, !measuring, let projects = snapshot?.projects else { return }
+        guard !measuring, let projects = snapshot?.projects else { return }
         measuring = true
         defer { measuring = false }
         for project in projects {
@@ -654,7 +653,7 @@ final class ProjectsMonitor: ObservableObject {
 
     /// Reads `git status` for every repository not yet read, two at a time, publishing each result as it lands.
     func loadStatuses() async {
-        guard !Capabilities.isSandboxed, !loadingStatuses, let projects = snapshot?.projects else { return }
+        guard !loadingStatuses, let projects = snapshot?.projects else { return }
         loadingStatuses = true
         defer { loadingStatuses = false }
         let started = generation
@@ -686,7 +685,6 @@ final class ProjectsMonitor: ObservableObject {
 
     /// Reads deep git state once per project, in memory only, bounded to the recently opened projects.
     func inspect(_ root: String, force: Bool = false) async {
-        guard !Capabilities.isSandboxed else { return }
         if !force, reports[root] != nil { return }
         while inspecting != nil {
             do { try await Task.sleep(for: .milliseconds(50)) } catch { return }

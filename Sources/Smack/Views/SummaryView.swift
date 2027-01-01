@@ -57,14 +57,11 @@ struct SummaryView: View {
             .cpu, .memory, .gpu, .network, .applications, .disk, .thermal, .storage
         ]
         if store.system?.battery?.isPresent == true { ids.append(.battery) }
-        if Capabilities.supportsPostureChecks { ids.append(.security) }
-        if Capabilities.supportsNetworkPortInspection { ids.append(.connections) }
-        if Capabilities.supportsStartupItems { ids.append(.startupItems) }
-        ids.append(.activity)
+        ids.append(contentsOf: [.security, .connections, .startupItems, .activity])
         if settings.history.showInsightsDigest { ids.append(.insights) }
-        if !Capabilities.isSandboxed && settings.shows(.devServers) { ids.append(.devServers) }
-        if !Capabilities.isSandboxed && settings.shows(.projects) { ids.append(.projects) }
-        if !Capabilities.isSandboxed { ids.append(.documents) }
+        if settings.shows(.devServers) { ids.append(.devServers) }
+        if settings.shows(.projects) { ids.append(.projects) }
+        ids.append(.documents)
         if settings.shows(.agents) { ids.append(.agents) }
         if settings.shows(.docker) { ids.append(.docker) }
         if settings.shows(.homebrew) { ids.append(.homebrew) }

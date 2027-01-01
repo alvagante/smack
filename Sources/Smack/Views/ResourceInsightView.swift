@@ -166,7 +166,6 @@ struct ResourceInsightView: View {
     private var profile: InsightProfile { resource.profile }
     private var showsMarkers: Bool { store.settingsStore.settings.activity.showEventsOnCharts }
     private var series: [InsightSeries] { resource.series(live: model.range == .live) }
-    var hasProcessList: Bool { resource != .network || !Capabilities.isSandboxed }
     /// Network and GPU rows are always live: their per-process figures are never stored.
     private var usesLiveProcessRows: Bool { profile.liveRowsOnly || model.range == .live }
 
@@ -190,11 +189,7 @@ struct ResourceInsightView: View {
                     case .disk: diskOverview
                     }
                     Divider()
-                    if hasProcessList {
-                        processSection
-                    } else {
-                        networkSection
-                    }
+                    processSection
                 }
                 .padding([.horizontal, .bottom], MonitorStyle.inset)
             }
@@ -763,7 +758,7 @@ struct ResourceInsightView: View {
                 })
             }
             columns.append(RowColumn(title: "Wakeups", width: 76, help: "Times per second the process woke a core from idle; frequent wakeups cost battery even at low CPU.", sort: .wakeups) {
-                ($0.wakeups.map(Formatting.processWakeups) ?? "–", nil)
+                ($0.wakeups.map(Formatting.wakeups) ?? "–", nil)
             })
             if live, wide {
                 columns.append(RowColumn(title: "Avg (live)", width: 76, help: "CPU averaged over the live window shown in the row graph.") { row in
@@ -933,20 +928,6 @@ struct ResourceInsightView: View {
 
     private func historyKey(_ row: InsightRow) -> String { "\(row.id)|\(model.range.rawValue)" }
 
-    // MARK: Network
-
-    private var networkSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Per-application network throughput is unavailable in the App Store build.")
-                .font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Button("Inspect Application Connections") { store.route = .applications }
-                Button("Network Ports") { store.route = .networkPorts }
-            }
-            Spacer()
-        }
-    }
-
     // MARK: Loading
 
     private func reload() async {
@@ -971,7 +952,7 @@ struct ResourceInsightView: View {
         }
         guard !Task.isCancelled else { return }
         model.markers = markers
-        if hasProcessList, !usesLiveProcessRows { model.programs = await store.historicalData.historicalPrograms(hours: hours) }
+        if !usesLiveProcessRows { model.programs = await store.historicalData.historicalPrograms(hours: hours) }
     }
 
     private func loadRowHistory(_ row: InsightRow) async {

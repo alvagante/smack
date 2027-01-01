@@ -52,14 +52,12 @@ import Testing
     #expect(CPUStatus(cpu: CPUSample(totalUsage: 10, coreUsage: []), thermal: .serious).title == "Throttling")
 }
 
-#if !SMACK_APP_STORE
 @Test func smcFanValuesDecode() {
     #expect(SMCFanReader.decode(type: "flt ", bytes: [0, 240, 16, 69]) == 2319)
     #expect(SMCFanReader.decode(type: "fpe2", bytes: [0x24, 0x10]) == 2308)
     #expect(SMCFanReader.decode(type: "ui8 ", bytes: [2]) == 2)
     #expect(SMCFanReader.decode(type: "sp78", bytes: [1, 2]) == nil)
 }
-#endif
 
 @Test func timeGridMatchesRangeSpans() throws {
     #expect(TimeGrid.step(for: 86_400) == 3_600)

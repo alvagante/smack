@@ -150,7 +150,7 @@ final class InstalledAppsMonitor: ObservableObject {
     }
 
     func refresh() async {
-        guard !loading, !measuring, !busy, !Capabilities.isSandboxed else { return }
+        guard !loading, !measuring, !busy else { return }
         loading = true
         defer { loading = false; discoveryWorker = nil }
         let collector = collector
@@ -202,7 +202,7 @@ final class InstalledAppsMonitor: ObservableObject {
     /// Moves the bundles to the Trash so the user can restore them. Running and protected apps are skipped.
     @discardableResult
     func uninstall(_ ids: Set<String>) async -> Set<String> {
-        guard !busy, !measuring, !Capabilities.isSandboxed, let apps = snapshot?.apps.filter({ ids.contains($0.id) }), !apps.isEmpty else { return [] }
+        guard !busy, !measuring, let apps = snapshot?.apps.filter({ ids.contains($0.id) }), !apps.isEmpty else { return [] }
         busy = true
         defer { busy = false }
         var removed: Set<String> = []

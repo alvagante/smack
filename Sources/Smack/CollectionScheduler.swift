@@ -357,7 +357,6 @@ actor CollectionScheduler {
     }
 
     private func runNetworkPortLoop() async {
-        guard Capabilities.supportsNetworkPortInspection else { return }
         while !Task.isCancelled {
             let snapshot = await networkPortCollector.collectNetworkPorts(
                 includePrivileged: settings.sampling.privilegedSampling
@@ -373,7 +372,7 @@ actor CollectionScheduler {
     }
 
     private func runScheduledInventory() async {
-        guard !visible, !Capabilities.isSandboxed else { return }
+        guard !visible else { return }
         guard let snapshot = await processCollector.collectProcessSnapshot(includePrivileged: settings.sampling.privilegedSampling),
               !Task.isCancelled else { return }
         let processes = snapshot.applications.flatMap(\.processes) + snapshot.backgroundProcesses
@@ -466,7 +465,7 @@ actor CollectionScheduler {
 
     /// Steps run in order and re-check settings after each suspension; every event goes through `deliver`.
     func scanPersistence(hourly: Bool) async {
-        guard settings.security.watchPersistence, Capabilities.supportsPersistenceWatching, !Task.isCancelled else { return }
+        guard settings.security.watchPersistence, !Task.isCancelled else { return }
         let (inventory, events) = await security.scanPersistence(enrich: settings.security.persistenceEnrichmentEnabled)
         guard !Task.isCancelled, settings.security.watchPersistence else { return }
         if let inventory {
@@ -503,7 +502,7 @@ actor CollectionScheduler {
     }
 
     private func configurePosture() {
-        let interval = Capabilities.supportsPostureChecks ? settings.security.postureCheckInterval : nil
+        let interval = settings.security.postureCheckInterval
         guard interval != postureInterval else { return }
         postureInterval = interval
         postureTask?.cancel()
@@ -538,8 +537,6 @@ actor CollectionScheduler {
     func restoreSecurityCache() async {
         if let snapshot = await security.restoreCache() {
             onPosture(snapshot)
-        } else if !Capabilities.supportsPostureChecks {
-            onPosture(.init(timestamp: Date(), checks: PostureParser.ids.map { .unknown($0, "Not available in this edition") }))
         }
     }
 }

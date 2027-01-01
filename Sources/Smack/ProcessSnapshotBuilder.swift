@@ -121,9 +121,7 @@ final class ProcessSnapshotBuilder {
                     ? lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
                     : lhs.cpuUsage > rhs.cpuUsage
             },
-            warning: Capabilities.isSandboxed
-                ? "App Sandbox limits disk and energy details for other processes, and their memory is resident size; CPU and thread counts remain available."
-                : nil
+            warning: nil
         )
     }
 

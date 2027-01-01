@@ -207,13 +207,11 @@ struct ApplicationDetailView: View {
                     FileLookupLinks.lookUpHash(of: executable)
                 }
             }
-            if Capabilities.supportsProcessTermination {
-                ToolbarIconButton(title: "Kill", systemImage: "xmark.octagon", color: .red, hint: "Kill \(app.name)…") {
-                    model.killMessage = nil
-                    model.killTargets = app.processes.map(\.identity)
-                }
-                .disabled(model.killTargets != nil)
+            ToolbarIconButton(title: "Kill", systemImage: "xmark.octagon", color: .red, hint: "Kill \(app.name)…") {
+                model.killMessage = nil
+                model.killTargets = app.processes.map(\.identity)
             }
+            .disabled(model.killTargets != nil)
         }
     }
 
@@ -225,12 +223,12 @@ struct ApplicationDetailView: View {
             ResourceStat(title: "CPU", systemImage: "cpu", value: Formatting.percent(app.cpuUsage),
                          detail: "\(Formatting.percent(ApplicationReadings.machineShare(cpuUsage: app.cpuUsage, coreCount: cores))) of Mac",
                          help: "Summed over all processes; one core is 100%.", color: .blue),
-            ResourceStat(title: "Memory", systemImage: "memorychip", value: unavailable(app.memoryBytes == 0, Formatting.bytes(app.memoryBytes)),
+            ResourceStat(title: "Memory", systemImage: "memorychip", value: Formatting.bytes(app.memoryBytes),
                          detail: memoryShare(app), help: "Physical footprint summed over all processes.", color: .purple),
             ResourceStat(title: "GPU", systemImage: "cpu.fill", value: ApplicationReadings.gpuValue(store.currentGPUUsage(app.id), status: gpuStatus),
                          detail: store.system?.gpu.utilizationPercent.map { "device \(Formatting.percent($0))" },
                          help: GPUReadings.processTimeHelp, color: .indigo),
-            ResourceStat(title: "Energy", systemImage: "bolt.fill", value: unavailable(app.energyImpact == nil, app.energyImpact.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–"),
+            ResourceStat(title: "Energy", systemImage: "bolt.fill", value: app.energyImpact.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–",
                          detail: "impact", help: "Energy impact summed over all processes, as Activity Monitor reports it.", color: .yellow),
         ]
     }
@@ -238,10 +236,6 @@ struct ApplicationDetailView: View {
     private func memoryShare(_ app: ApplicationMetrics) -> String? {
         guard let total = store.system?.memory.totalBytes, total > 0, app.memoryBytes > 0 else { return nil }
         return "\(Formatting.percent(Double(app.memoryBytes) / Double(total) * 100)) of RAM"
-    }
-
-    private func unavailable(_ hidden: Bool, _ value: String) -> String {
-        Capabilities.isSandboxed && hidden ? "Unavailable in App Sandbox" : value
     }
 
     private func killConfirmation(_ app: ApplicationMetrics) -> some View {
@@ -263,10 +257,10 @@ struct ApplicationDetailView: View {
         let interrupts = app.processes.reduce(0) { $0 + $1.interruptWakeupsPerSecond }
         return DetailStatsGrid(stats: [
             ResourceStat(title: "Disk read / write", systemImage: "internaldrive",
-                         value: unavailable(app.diskReadRate == 0 && app.diskWriteRate == 0, "\(Formatting.rate(app.diskReadRate)) / \(Formatting.rate(app.diskWriteRate))"),
+                         value: "\(Formatting.rate(app.diskReadRate)) / \(Formatting.rate(app.diskWriteRate))",
                          color: .orange),
             ResourceStat(title: "Network in / out", systemImage: "network", value: app.networkThroughput?.formatted ?? store.networkRateFallback, color: .cyan),
-            ResourceStat(title: "Wakeups", systemImage: "alarm", value: unavailable(app.wakeupsPerSecond == 0, Formatting.wakeups(app.wakeupsPerSecond)),
+            ResourceStat(title: "Wakeups", systemImage: "alarm", value: Formatting.wakeups(app.wakeupsPerSecond),
                          detail: app.wakeupsPerSecond > 0 ? "\(Formatting.wakeups(interrupts)) interrupt" : nil,
                          help: "Interrupt and package idle wakeups per second. Frequent wakeups keep the CPU out of low-power states.", color: .teal),
             ResourceStat(title: "Processes", systemImage: "square.stack.3d.up", value: "\(app.processes.count)",

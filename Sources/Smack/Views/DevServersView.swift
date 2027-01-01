@@ -108,8 +108,7 @@ struct DevServersView: View {
                                     ForEach(DockerContainerAction.allCases.filter { $0.isAvailable(for: container) }, id: \.self) { action in
                                         Button(action.title) { containerOperation = DockerContainerOperation(action: action, container: container) }
                                     }
-                                } else if row.container == nil, Capabilities.supportsProcessTermination,
-                                          !row.stoppableProcesses.isEmpty {
+                                } else if row.container == nil, !row.stoppableProcesses.isEmpty {
                                     Button("Stop", role: .destructive) { stopping = row }
                                 }
                             }

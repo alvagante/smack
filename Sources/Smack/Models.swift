@@ -123,7 +123,7 @@ struct SystemSample: Sendable {
     var gpuProcesses: [Int32: Double]? = nil
     var gpuProcessStatus: GPUProcessStatus = .inactive
     /// Hardware sensor readings, read only while the thermal page is open; nil when not read, empty when
-    /// unavailable (App Store build, unsupported hardware).
+    /// unavailable (unsupported hardware).
     var temperatures: [TemperatureSensor]?
     /// Fan speeds, read together with `temperatures`; nil when not read, empty when the Mac has no readable fans.
     var fans: [FanSample]?

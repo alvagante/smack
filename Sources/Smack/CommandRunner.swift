@@ -9,12 +9,8 @@ enum CommandRunner {
     static func run(_ executable: String, _ arguments: [String], input: String? = nil,
                     timeout: TimeInterval? = nil, outputLimit: Int = .max,
                     cancellable: Bool = true) async -> Result {
-#if SMACK_APP_STORE
-        .unavailable("Unavailable in the App Store build.")
-#else
         await Subprocess.run(executable, arguments, input: input, timeout: timeout,
                              outputLimit: outputLimit, cancellable: cancellable,
                              processGroup: BaselineWorker.isRunning ? .inherited : .new)
-#endif
     }
 }

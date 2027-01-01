@@ -33,7 +33,7 @@ enum AutomationSnapshot {
         case "status":
             guard let s = store.system else { return ControlResponse(error: .unavailable) }
             records = [ControlRecord(id: "system", title: "System Status", fields: [
-                "timestamp": s.timestamp.ISO8601Format(), "flavor": Capabilities.flavor.rawValue,
+                "timestamp": s.timestamp.ISO8601Format(), "flavor": "direct",
                 "cpuPercent": s.cpu.hasUsage ? String(s.cpu.totalUsage) : "unavailable", "memoryUsedBytes": String(s.memory.usedBytes),
                 "memoryTotalBytes": String(s.memory.totalBytes), "pressure": s.memory.pressure.rawValue,
                 "swapUsedBytes": String(s.memory.swapUsedBytes), "thermal": s.thermalCondition.rawValue,
@@ -68,7 +68,7 @@ enum AutomationSnapshot {
                     "memoryBytes": String($0.memoryBytes), "bundleIdentifier": $0.bundleIdentifier ?? ""])
             }
         case "agents":
-            guard !Capabilities.isSandboxed, store.processes != nil else { return ControlResponse(error: .unavailable) }
+            guard store.processes != nil else { return ControlResponse(error: .unavailable) }
             records = store.environment.agentsModel.sessions.filter { $0.endedAt == nil }.prefix(request.limit).map { session in
                 ControlRecord(id: session.id, title: session.agentID, fields: [
                     "agentID": session.agentID, "pid": String(session.root.pid),
@@ -82,7 +82,7 @@ enum AutomationSnapshot {
                     "session": (try? JSONEncoder().encode(session)).map { String(decoding: $0, as: UTF8.self) } ?? ""])
             }
         case "devservers", "who":
-            guard Capabilities.supportsNetworkPortInspection, let rows = store.environment.devServersModel.devServers else {
+            guard let rows = store.environment.devServersModel.devServers else {
                 return ControlResponse(error: .unavailable)
             }
             let matches = rows.filter { row in request.port == nil || row.ports.contains { Int($0.port) == request.port } }
@@ -99,7 +99,7 @@ enum AutomationSnapshot {
                     "composeWorkingDirectory": row.container?.composeWorkingDirectory ?? ""])
             }
         case "ports":
-            guard Capabilities.supportsNetworkPortInspection, let snapshot = store.networkPorts else {
+            guard let snapshot = store.networkPorts else {
                 return ControlResponse(error: .unavailable)
             }
             records = snapshot.ports.filter { request.port == nil || Int($0.port) == request.port }.prefix(request.limit).map {
@@ -165,7 +165,6 @@ enum AutomationSnapshot {
         if request.op == "insights" {
             return await InsightsControl.response(request, history: store.insights.history,
                 sources: InsightsSources(settings: store.settingsStore.settings),
-                supportsDestinations: InsightsModel.supportsDestinations, supportsReports: store.insights.supportsReports,
                 scan: { TimelineSources.reports(in: $0) })
         }
         if request.op == "events" || request.op == "history" {
@@ -280,7 +279,6 @@ enum AutomationSnapshot {
 
 extension AutomationSnapshot {
     static func baselineResponse(_ request: ControlRequest, store: MonitorStore) async -> ControlResponse {
-        guard !Capabilities.isSandboxed else { return ControlResponse(error: .unavailable) }
         do {
             let repository = store.baselines.repository
             var response = ControlResponse()
@@ -329,7 +327,7 @@ extension AutomationSnapshot {
 extension AutomationSnapshot {
     /// `smack who PORT --history`: one event query plus the start of coverage.
     static func portHistoryResponse(_ request: ControlRequest, store: MonitorStore, now: Date = Date()) async -> ControlResponse {
-        guard Capabilities.supportsNetworkPortInspection, let port = request.port.flatMap(UInt16.init(exactly:)) else {
+        guard let port = request.port.flatMap(UInt16.init(exactly:)) else {
             return ControlResponse(error: .unavailable)
         }
         do {

@@ -153,9 +153,6 @@ struct PostureCollector: Sendable {
     var run: Run = { await CommandRunner.run($0, $1, timeout: $2, outputLimit: 4096) }
 
     func collect(listeners: NetworkPortSnapshot?, profile: PostureCheck? = nil, now: Date = Date()) async -> PostureSnapshot {
-        guard Capabilities.supportsPostureChecks else {
-            return .init(timestamp: now, checks: PostureParser.ids.map { .unknown($0, "Not available in this edition") })
-        }
         let commands: [(String, String, [String])] = [
             ("sip", "/usr/bin/csrutil", ["status"]), ("authenticated-root", "/usr/bin/csrutil", ["authenticated-root", "status"]),
             ("filevault", "/usr/bin/fdesetup", ["status"]), ("gatekeeper", "/usr/sbin/spctl", ["--status"]),

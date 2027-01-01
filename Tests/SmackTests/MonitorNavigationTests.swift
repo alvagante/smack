@@ -14,22 +14,20 @@ import Testing
         #expect(routes.contains(.insights))
         #expect(routes.contains(.resource(.battery)))
         for resource in ResourceKind.allCases { #expect(routes.contains(.resource(resource))) }
-        if !Capabilities.isSandboxed {
-            for page in SummaryPage.allCases { #expect(routes.contains(page.route)) }
-        }
+        for page in SummaryPage.allCases { #expect(routes.contains(page.route)) }
     }
 
-    @Test func navigationHonorsHiddenPagesHardwareAndEdition() {
+    @Test func navigationHonorsHiddenPagesAndHardware() {
         var settings = CollectionSettings()
         settings.hiddenPages = SummaryPage.allCases
         let sections = MonitorNavigation.sections(settings: settings, hasBattery: false)
         let routes = sections.flatMap(\.routes)
         #expect(!routes.contains(.resource(.battery)))
         #expect(sections.first { $0.title == "Environment" }?.routes == [.systemDetails])
-        #expect(routes.contains(.networkPorts) == Capabilities.supportsNetworkPortInspection)
-        #expect(routes.contains(.startupItems) == Capabilities.supportsStartupItems)
-        #expect(routes.contains(.security) == Capabilities.supportsPostureChecks)
-        #expect(sections.first { $0.title == "Work" }?.routes == (Capabilities.isSandboxed ? nil : [.documents]))
+        #expect(routes.contains(.networkPorts))
+        #expect(routes.contains(.startupItems))
+        #expect(routes.contains(.security))
+        #expect(sections.first { $0.title == "Work" }?.routes == [.documents])
         #expect(sections.allSatisfy { !$0.routes.isEmpty })
     }
 
@@ -73,7 +71,6 @@ import Testing
         #expect(AppRoute.process("process").sidebarRoute == .applications)
         #expect(AppRoute.project("/repo").sidebarRoute == .projects)
         #expect(AppRoute.resource(.cpu).sidebarRoute == .resource(.cpu))
-        #expect(AppRoute.unavailable("Unsupported").sidebarRoute == nil)
     }
 
     @Test func groupedShellRendersInBothAppearances() async throws {

@@ -104,7 +104,7 @@ final class ProcessInspectionModel: ObservableObject {
     }
 
     func checkGatekeeper(path: String) {
-        guard Capabilities.supportsGatekeeperCheck, !gatekeeperRunning else { return }
+        guard !gatekeeperRunning else { return }
         gatekeeperRunning = true
         Task {
             let result = await GatekeeperCheck.assess(path: path)

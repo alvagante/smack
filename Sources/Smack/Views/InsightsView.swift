@@ -38,9 +38,9 @@ struct InsightsView: View {
                     .buttonStyle(.link)
                     diskCard
                     churnCard
-                    if model.supportsReports { crashesCard }
+                    crashesCard
                     patternCard
-                    if InsightsModel.supportsDestinations { destinationsCard }
+                    destinationsCard
                 }
                 .padding([.horizontal, .bottom])
             }
@@ -78,21 +78,16 @@ struct InsightsView: View {
     }
 
     private var stats: [ResourceStat] {
-        var stats = [
+        [
             ResourceStat(title: "Written", systemImage: "square.and.arrow.down", value: model.ledger.map { Formatting.bytes(UInt64($0.attributedTotal)) } ?? "—",
                          detail: "by programs", help: "Logical bytes written by all programs in the range.", color: .pink),
             ResourceStat(title: "Restarts often", systemImage: "arrow.triangle.2.circlepath", value: model.churn.filter(\.restartsOften).count.formatted(),
                          detail: "programs", help: "Started by launchd repeatedly with short lifetimes, outside system paths.", color: .orange),
+            ResourceStat(title: "Reports", systemImage: "exclamationmark.triangle", value: model.crashes.map { $0.total.formatted() } ?? "—",
+                         detail: model.range == .day ? "last 24h" : "last 7d", help: "Diagnostic reports macOS wrote in the range: crashes, hangs, resource limits and panics.", color: .red),
+            ResourceStat(title: "New hosts", systemImage: "globe", value: model.destinations.map { $0.newHostCount.formatted() } ?? "—",
+                         detail: "last 24h", help: "Public hosts each program reached for the first time in the last 24 hours.", color: .cyan),
         ]
-        if model.supportsReports {
-            stats.append(ResourceStat(title: "Reports", systemImage: "exclamationmark.triangle", value: model.crashes.map { $0.total.formatted() } ?? "—",
-                                      detail: model.range == .day ? "last 24h" : "last 7d", help: "Diagnostic reports macOS wrote in the range: crashes, hangs, resource limits and panics.", color: .red))
-        }
-        if InsightsModel.supportsDestinations {
-            stats.append(ResourceStat(title: "New hosts", systemImage: "globe", value: model.destinations.map { $0.newHostCount.formatted() } ?? "—",
-                                      detail: "last 24h", help: "Public hosts each program reached for the first time in the last 24 hours.", color: .cyan))
-        }
-        return stats
     }
 
     // MARK: Disk writes

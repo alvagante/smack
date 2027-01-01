@@ -342,7 +342,7 @@ final class PersistenceWatcher {
 
     func start(pollInterval: TimeInterval? = 3600) {
         if stream != nil { configurePolling(pollInterval); return }
-        guard stream == nil, Capabilities.supportsPersistenceWatching else { return }
+        guard stream == nil else { return }
         var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
         stream = FSEventStreamCreate(nil, { _, info, count, raw, flags, _ in
             MainActor.assumeIsolated {

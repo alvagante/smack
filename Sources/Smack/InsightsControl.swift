@@ -8,7 +8,6 @@ enum InsightsControl {
     static let maximumWindow: TimeInterval = 31 * 86_400
 
     static func response(_ request: ControlRequest, history: HistoryRepository, sources: InsightsSources,
-                         supportsDestinations: Bool, supportsReports: Bool,
                          scan: @escaping @Sendable (DateInterval) -> TimelineSources.Result,
                          calendar: Calendar = .current, now: Date = Date()) async -> ControlResponse {
         let section = request.action ?? "summary"
@@ -32,12 +31,10 @@ enum InsightsControl {
                 if rows.isEmpty, !sources.processEvents { return off("process events are not recorded.") }
                 return ControlResponse(records: records(rows, hours: window.duration / 3_600))
             case "destinations":
-                guard supportsDestinations else { return ControlResponse(error: .unavailable) }
                 let report = try await InsightsModel.destinations(history: history, window: InsightsRange.day.window(endingAt: now))
                 if report.programs.isEmpty, !sources.connectionEvents { return off("connection events are not recorded.") }
                 return ControlResponse(records: Array(records(report).prefix(request.limit)))
             case "crashes":
-                guard supportsReports else { return ControlResponse(error: .unavailable) }
                 let trends = await InsightsModel.crashTrends(window: window, bucket: bucket, limit: request.limit, scan: scan)
                 var response = ControlResponse(records: records(trends))
                 if let message = trends.message { response.metadata = ["message": message] }

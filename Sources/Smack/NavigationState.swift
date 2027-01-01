@@ -37,7 +37,6 @@ enum AppRoute: Hashable {
     case systemDetails
     case security
     case baseline
-    case unavailable(String)
 }
 
 struct NavigationState {

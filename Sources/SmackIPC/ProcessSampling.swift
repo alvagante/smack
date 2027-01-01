@@ -45,45 +45,37 @@ public enum ProcessSampling {
         return divisor.dividingFullWidth(product).quotient
     }
 
-    /// `restrictUsageToCurrentProcess` is set under the App Sandbox, which denies `proc_pid_rusage` for other
-    /// processes and `proc_listallpids`; both denied calls are skipped instead of failing on every sample.
-    public static func records(restrictUsageToCurrentProcess: Bool = false) -> [ProcessRecord] {
-        collect(restrictUsageToCurrentProcess: restrictUsageToCurrentProcess, previousPaths: nil).records
+    public static func records() -> [ProcessRecord] {
+        collect(previousPaths: nil).records
     }
 
-    /// Same as `records(restrictUsageToCurrentProcess:)`, reusing the executable paths in `pathCache`.
-    public static func records(restrictUsageToCurrentProcess: Bool = false, pathCache: inout ProcessPathCache) -> [ProcessRecord] {
-        let result = collect(restrictUsageToCurrentProcess: restrictUsageToCurrentProcess, previousPaths: pathCache.paths)
+    /// Same as `records()`, reusing the executable paths in `pathCache`.
+    public static func records(pathCache: inout ProcessPathCache) -> [ProcessRecord] {
+        let result = collect(previousPaths: pathCache.paths)
         pathCache.paths = result.paths
         return result.records
     }
 
     private static func collect(
-        restrictUsageToCurrentProcess: Bool,
         previousPaths: [ProcessPathCache.Key: String?]?
     ) -> (records: [ProcessRecord], paths: [ProcessPathCache.Key: String?]) {
-        let pids = allProcessIdentifiers(preferSysctl: restrictUsageToCurrentProcess)
-        let currentPID = getpid()
+        let pids = allProcessIdentifiers()
         var records: [ProcessRecord] = []
         records.reserveCapacity(pids.count)
         var paths: [ProcessPathCache.Key: String?] = [:]
         if previousPaths != nil { paths.reserveCapacity(pids.count) }
         for pid in pids {
-            let skipUsage = restrictUsageToCurrentProcess && pid != currentPID
-            if let record = record(for: pid, skipUsage: skipUsage, previousPaths: previousPaths, paths: &paths) {
+            if let record = record(for: pid, previousPaths: previousPaths, paths: &paths) {
                 records.append(record)
             }
         }
         return (records, paths)
     }
 
-    /// `preferSysctl` skips `proc_listallpids`, which the App Sandbox denies, and goes straight to the sysctl table.
-    public static func allProcessIdentifiers(preferSysctl: Bool = false) -> [pid_t] {
-        if preferSysctl { return processIdentifiersFromSysctl() }
+    public static func allProcessIdentifiers() -> [pid_t] {
         let listed = processIdentifiersFromLibproc()
         if !listed.isEmpty { return listed }
-        // App Sandbox denies process-info-listpids. The sysctl process table is a separate
-        // operation and remains available in the sandbox, so use it as the fallback.
+        // The sysctl process table is a separate operation, so it still answers when libproc does not.
         return processIdentifiersFromSysctl()
     }
 
@@ -135,7 +127,6 @@ public enum ProcessSampling {
 
     private static func record(
         for pid: pid_t,
-        skipUsage: Bool,
         previousPaths: [ProcessPathCache.Key: String?]?,
         paths: inout [ProcessPathCache.Key: String?]
     ) -> ProcessRecord? {
@@ -146,7 +137,7 @@ public enum ProcessSampling {
         }
 
         let bsd = information.pbsd
-        let usage = skipUsage ? nil : resourceUsage(for: pid)
+        let usage = resourceUsage(for: pid)
         let name = processName(for: pid, information: bsd)
         let executablePath: String?
         if let previousPaths {
@@ -170,8 +161,7 @@ public enum ProcessSampling {
             name: name,
             executablePath: executablePath,
             cpuTimeNanoseconds: machTicksToNanoseconds(information.ptinfo.pti_total_user &+ information.ptinfo.pti_total_system),
-            // The sandbox denies the footprint; resident size is the closest figure it still allows.
-            physicalFootprint: usage?.physicalFootprint ?? (skipUsage ? information.ptinfo.pti_resident_size : 0),
+            physicalFootprint: usage?.physicalFootprint ?? 0,
             bytesRead: usage?.bytesRead ?? 0,
             bytesWritten: usage?.bytesWritten ?? 0,
             energyNanojoules: usage?.energyNanojoules,

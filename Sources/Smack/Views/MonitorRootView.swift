@@ -37,7 +37,7 @@ struct MonitorRootView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in if titleBarLayout.sidebarWidth != width { titleBarLayout.sidebarWidth = width } }
                 }
                 VStack(spacing: 0) {
-                    if Capabilities.supportsNativeMenuBarIcons, settingsStore.settings.panel.showTopBarIcons {
+                    if settingsStore.settings.panel.showTopBarIcons {
                         HStack {
                             Spacer(minLength: 0)
                             NativeMenuBarView(menuBarStore: nativeMenuBarStore, settingsStore: settingsStore)
@@ -111,8 +111,6 @@ struct MonitorRootView: View {
                 case .baseline: BaselineView(store: store, model: store.baselines)
                 case .security:
                     SecurityView(store: store)
-                case .unavailable(let message):
-                    ContentUnavailableView(message, systemImage: "lock")
                 }
             }
             // Top-aligned and clipped so an oversized route never pushes the navigation header out of view.
@@ -231,7 +229,7 @@ private struct MonitorTitleBarControls: View {
     }
 
     @ViewBuilder private func info(shedding: Int) -> some View {
-        if shedding < 2, options.showSponsor && Capabilities.flavor == .direct {
+        if shedding < 2, options.showSponsor {
             Button { NSWorkspace.shared.open(TitleBarSettings.sponsorURL) } label: {
                 Label { Text("Sponsor") } icon: { Image(systemName: "heart.fill").foregroundStyle(.pink) }
             }

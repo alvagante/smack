@@ -17,7 +17,7 @@ extension SystemMetricsCollecting {
 protocol ProcessMetricsCollecting: AnyObject, Sendable {
     /// Per-process network rates run only while visible and `interval` is set; nil turns them off.
     func setNetworkSampling(visible: Bool, interval: TimeInterval?) async
-    /// `includePrivileged` asks for all-users data when the distribution flavor supports it.
+    /// `includePrivileged` asks for all-users data through the Privileged Helper.
     /// Collectors fall back to the current user's visibility when privileged access is unavailable.
     /// Returns nil for cancelled or stale observations.
     func collectProcessSnapshot(includePrivileged: Bool) async -> ProcessSnapshot?

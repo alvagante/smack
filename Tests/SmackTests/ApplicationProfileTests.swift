@@ -159,7 +159,6 @@ Binary Images:
 }
 
 @Test func runnerProfilesOwnProcessAndReportsUnreachableOnes() async {
-    guard Capabilities.supportsProfiling else { return }
     let own = await ProfileRunner.run(.footprint, pid: getpid())
     #expect(own.failure == nil)
     #expect(own.output.contains("Footprint"))

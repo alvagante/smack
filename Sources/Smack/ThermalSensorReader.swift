@@ -7,10 +7,9 @@ struct TemperatureSensor: Sendable, Equatable, Identifiable {
     var id: String { name }
 }
 
-#if !SMACK_APP_STORE
 /// Reads hardware temperature sensors through the undocumented IOHIDEventSystemClient interface (the same one
 /// powermetrics-style tools use on Apple Silicon). The symbols are resolved at runtime so a missing or changed
-/// symbol degrades to "no sensors" instead of a launch failure. Never compiled into the App Store build.
+/// symbol degrades to "no sensors" instead of a launch failure.
 /// Not Sendable: `SystemCollector` owns it and calls it under its lock.
 final class ThermalSensorReader {
     private typealias CreateFn = @convention(c) (CFAllocator?) -> Unmanaged<CFTypeRef>?
@@ -84,4 +83,3 @@ final class ThermalSensorReader {
         return hottest.map { TemperatureSensor(name: $0.key, celsius: $0.value) }.sorted { $0.name < $1.name }
     }
 }
-#endif

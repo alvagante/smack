@@ -58,13 +58,13 @@ struct DocumentBrowserView: View {
         }
         .background(MonitorStyle.page)
         .task(id: "\(directory.path):\(revision):\(visibility.visible)") {
-            guard visibility.visible, !Capabilities.isSandboxed else { return }
+            guard visibility.visible else { return }
             selected = nil
             previewing = nil
             await model.load(directory)
         }
         .task(id: "\(selected ?? ""):\(visibility.visible):\(revision)") {
-            guard visibility.visible, !Capabilities.isSandboxed else { return }
+            guard visibility.visible else { return }
             guard let current else { inspector.clearPreview(); return }
             await inspector.inspect(current.url)
         }

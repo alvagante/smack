@@ -382,7 +382,6 @@ final class DevEnvironmentMonitor: ObservableObject {
 
     /// A refresh requested while one runs is queued, so the last folders and depth always win.
     func refresh() async {
-        guard !Capabilities.isSandboxed else { return }
         guard !loading else { rerun = true; return }
         loading = true
         defer { loading = false }

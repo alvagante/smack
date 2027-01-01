@@ -173,7 +173,6 @@ final class AgentMonitor: ObservableObject {
     }
 
     func refresh() async {
-        guard !Capabilities.isSandboxed else { return }
         // A refresh requested while one runs is queued, so the last exclusions and folders always win.
         guard !loading else { rerun = true; return }
         loading = true

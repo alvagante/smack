@@ -19,8 +19,7 @@ enum DeepLinkParser {
     static let queryKeys: Set<String> = ["since", "kind", "q"]
 
     static func parse(_ url: URL, resolveProcess: (Int32) -> String? = { _ in nil },
-                      resolveApplication: (String) -> String? = { _ in nil },
-                      flavor: DistributionFlavor = Capabilities.flavor) -> DeepLink {
+                      resolveApplication: (String) -> String? = { _ in nil }) -> DeepLink {
         guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
               c.scheme?.lowercased() == "smack", c.user == nil, c.password == nil,
               c.port == nil, c.fragment == nil else { return DeepLink() }
@@ -83,10 +82,6 @@ enum DeepLinkParser {
                 default: return DeepLink()
                 }
             }
-        }
-        let directOnly: Set<String> = ["devservers", "ports", "port", "docker", "homebrew", "dev", "home", "agents", "installed", "startup", "security"]
-        if flavor == .appStore, directOnly.contains(host) {
-            return DeepLink(route: .unavailable("Not available in this edition"))
         }
         return link
     }

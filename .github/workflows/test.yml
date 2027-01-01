@@ -29,11 +29,5 @@ jobs:
           swift test -c release --filter devServerWarmCollectionMeasurementAndIdentityCache
           swift test -c release --filter agentSteadyStateBenchmark
 
-      - name: Compile the App Store flavor
-        run: swift build -Xswiftc -DSMACK_APP_STORE --product Smack
-
-      - name: Build direct app bundle
+      - name: Build app bundle
         run: Scripts/build-app.sh release
-
-      - name: Build App Store app bundle
-        run: SMACK_FLAVOR=app-store Scripts/build-app.sh release

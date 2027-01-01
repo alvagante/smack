@@ -71,22 +71,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    var isAvailable: Bool {
-        switch self {
-        case .security: Capabilities.supportsPostureChecks || Capabilities.supportsPersistenceWatching || Capabilities.supportsStartupItems
-        case .development, .docker, .agents, .otherPages: !Capabilities.isSandboxed
-        case .helper: Capabilities.supportsPrivilegedSampling
-        default: true
-        }
-    }
-
-    /// Sidebar groups, separated by a gap as in System Settings; unavailable panes are dropped.
+    /// Sidebar groups, separated by a gap as in System Settings.
     /// Panel, monitored resources, local environment pages, stored data, integrations.
     static var groups: [[SettingsPane]] {
         [[.general, .appearance, .performance], [.system, .processes, .network, .security],
          [.development, .docker, .agents, .otherPages], [.alerts, .activity, .history], [.automation, .helper], [.about]]
-            .map { $0.filter(\.isAvailable) }
-            .filter { !$0.isEmpty }
     }
 }
 
@@ -113,8 +102,7 @@ final class SettingsViewModel: ObservableObject {
 /// blocks at the end of this file:
 /// `Toggle` with a `SettingsLabel` for switches, `Picker` for choices, `StepperRow` for counts and durations,
 /// `IntervalRow` for optional intervals, `FolderListRows` for folder lists. Put explanations in `help:` (shown on
-/// the ⓘ) and consequences in a section footer. Gate rows with `Capabilities`, never show a control that does
-/// nothing in this build. Bind with `binding(_:)` only for settings the scheduler reads (it restarts sampling);
+/// the ⓘ) and consequences in a section footer. Bind with `binding(_:)` only for settings the scheduler reads (it restarts sampling);
 /// everything else uses `localBinding(_:)`, and `MonitorStore` pushes it to the page monitors. Event switches go in the
 /// pane's `timelineSection`, environment page master switches are `summaryToggle(_:)`.
 struct SettingsView: View {
@@ -274,10 +262,8 @@ struct SettingsView: View {
                 ForEach(PanelAppearance.allCases) { Text($0.rawValue).tag($0) }
             }
         }
-        if Capabilities.supportsNativeMenuBarIcons {
-            Section("Menu-bar icons") {
-                Toggle("Show top bar icons row", isOn: appearanceBinding(\.panel.showTopBarIcons))
-            }
+        Section("Menu-bar icons") {
+            Toggle("Show top bar icons row", isOn: appearanceBinding(\.panel.showTopBarIcons))
         }
         Section {
             Toggle(isOn: appearanceBinding(\.panel.glassMode)) {
@@ -313,10 +299,8 @@ struct SettingsView: View {
     @ViewBuilder private var titleBarSection: some View {
         let options = settings.settings.panel.titleBar
         Section {
-            if Capabilities.flavor == .direct {
-                Toggle(isOn: appearanceBinding(\.panel.titleBar.showSponsor)) {
-                    SettingsLabel("Sponsor link", subtitle: "Opens GitHub Sponsors for Smack.")
-                }
+            Toggle(isOn: appearanceBinding(\.panel.titleBar.showSponsor)) {
+                SettingsLabel("Sponsor link", subtitle: "Opens GitHub Sponsors for Smack.")
             }
             Toggle(isOn: appearanceBinding(\.panel.titleBar.showHostname)) {
                 SettingsLabel("Hostname", help: "Click it in the title bar to copy it.")
@@ -426,16 +410,14 @@ struct SettingsView: View {
         } footer: {
             SettingsFooter("Lower budgets evict cached results sooner, so pages may reload them. Changes apply to new results.")
         }
-        if !Capabilities.isSandboxed {
-            Section {
-                Picker(selection: localBinding(\.devTools.inventoryCache)) {
-                    ForEach(InventoryCachePreset.allCases) { Text($0.label).tag($0) }
-                } label: {
-                    SettingsLabel("Reuse inventories", help: "How long Docker, Homebrew, development runtime and AI agent results are reused before they are collected again. Refresh buttons always collect immediately.")
-                }
-            } header: {
-                Text("Caching")
+        Section {
+            Picker(selection: localBinding(\.devTools.inventoryCache)) {
+                ForEach(InventoryCachePreset.allCases) { Text($0.label).tag($0) }
+            } label: {
+                SettingsLabel("Reuse inventories", help: "How long Docker, Homebrew, development runtime and AI agent results are reused before they are collected again. Refresh buttons always collect immediately.")
             }
+        } header: {
+            Text("Caching")
         }
     }
 
@@ -467,16 +449,12 @@ struct SettingsView: View {
         }
         Section {
             IntervalRow(title: "Process metrics", help: "Per-process samples taken while the panel is closed. They feed process history and process start/exit events. Also the process history resolution while the panel is open: faster refreshes are averaged into one stored sample per interval. Approximate storage per hour on a Mac with about 500 processes; idle processes are stored sparsely.", estimate: StorageEstimate.processes, seconds: optionalBinding(\.sampling.backgroundProcessInterval), minimum: 1)
-            if !Capabilities.isSandboxed {
-                IntervalRow(title: "Process inventories", help: "Collects open files, ports and memory maps for every process on a schedule, so the process detail views are already populated. Expensive; unrelated to history graphs and the timeline. Kept in memory only, never stored on disk.", estimate: { _ in "no storage" }, seconds: optionalBinding(\.sampling.backgroundInventoryInterval), minimum: 10)
-            }
+            IntervalRow(title: "Process inventories", help: "Collects open files, ports and memory maps for every process on a schedule, so the process detail views are already populated. Expensive; unrelated to history graphs and the timeline. Kept in memory only, never stored on disk.", estimate: { _ in "no storage" }, seconds: optionalBinding(\.sampling.backgroundInventoryInterval), minimum: 10)
         } header: {
             Text("While the panel is closed")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                SettingsFooter(Capabilities.isSandboxed
-                    ? "Scheduled inventories are unavailable in the App Sandbox; use the on-demand inventory button on a process."
-                    : "Process inventories are on demand unless scheduled.")
+                SettingsFooter("Process inventories are on demand unless scheduled.")
                 SettingsFooter("Scheduled inventories can be expensive: they inspect each process and retain results in memory. Process metrics off also stops background agent sessions, process events and process alerts while the panel is closed.")
             }
         }
@@ -499,44 +477,38 @@ struct SettingsView: View {
                 SettingsLabel("Processes", help: "Process started and exited. About 300 bytes per event; a build-heavy Mac can reach 1 MB per hour, a quiet one a few tens of KB.", subtitle: "~30 KB-1 MB/h")
             }
         }
-        if Capabilities.supportsProfiling {
-            Section {
-                Picker(selection: localBinding(\.sampling.fileActivitySeconds)) {
-                    ForEach(CollectionSettings.fileActivityChoices, id: \.self) { Text("\($0) seconds").tag($0) }
-                } label: {
-                    SettingsLabel("File Activity trace", help: "Length of a File Activity capture on application and process pages, taken through the Privileged Helper. Longer traces are taken as consecutive five-second segments, with short gaps between them.")
-                }
-            } header: {
-                Text("Inspection")
+        Section {
+            Picker(selection: localBinding(\.sampling.fileActivitySeconds)) {
+                ForEach(CollectionSettings.fileActivityChoices, id: \.self) { Text("\($0) seconds").tag($0) }
+            } label: {
+                SettingsLabel("File Activity trace", help: "Length of a File Activity capture on application and process pages, taken through the Privileged Helper. Longer traces are taken as consecutive five-second segments, with short gaps between them.")
             }
+        } header: {
+            Text("Inspection")
         }
     }
 
     @ViewBuilder private var networkPane: some View {
-        if !Capabilities.isSandboxed {
-            Section {
-                Toggle(isOn: binding(\.sampling.processNetworkRateEnabled)) {
-                    SettingsLabel("Per-process network rates", help: "Receive and send rates for each process and application, from a separate sampler that runs only while the panel is visible. Off shows Off instead of a rate.")
-                }
-                if settings.settings.sampling.processNetworkRateEnabled {
-                    StepperRow(title: "Network rate interval", text: "\(Int(settings.settings.sampling.processNetworkRateSeconds)) s",
-                               value: Binding(get: { Int(settings.settings.sampling.processNetworkRateSeconds) }, set: { value in binding(\.sampling.processNetworkRateSeconds).wrappedValue = TimeInterval(value) }),
-                               range: Int(CollectionSettings.processNetworkRateRange.lowerBound)...Int(CollectionSettings.processNetworkRateRange.upperBound))
-                }
-            } header: {
-                Text("While the panel is open")
-            } footer: {
-                SettingsFooter("Per-process network rates run an additional sampler while visible; disabling rates stops it.")
+        Section {
+            Toggle(isOn: binding(\.sampling.processNetworkRateEnabled)) {
+                SettingsLabel("Per-process network rates", help: "Receive and send rates for each process and application, from a separate sampler that runs only while the panel is visible. Off shows Off instead of a rate.")
             }
+            if settings.settings.sampling.processNetworkRateEnabled {
+                StepperRow(title: "Network rate interval", text: "\(Int(settings.settings.sampling.processNetworkRateSeconds)) s",
+                           value: Binding(get: { Int(settings.settings.sampling.processNetworkRateSeconds) }, set: { value in binding(\.sampling.processNetworkRateSeconds).wrappedValue = TimeInterval(value) }),
+                           range: Int(CollectionSettings.processNetworkRateRange.lowerBound)...Int(CollectionSettings.processNetworkRateRange.upperBound))
+            }
+        } header: {
+            Text("While the panel is open")
+        } footer: {
+            SettingsFooter("Per-process network rates run an additional sampler while visible; disabling rates stops it.")
         }
-        if Capabilities.supportsNetworkPortInspection {
-            Section {
-                IntervalRow(title: "Listening ports", help: "Samples listening ports (and connections, if enabled) while the panel is closed. Feeds network timeline events; only the resulting events are stored.", estimate: { _ in "<10 KB/h" }, seconds: optionalBinding(\.sampling.backgroundNetworkInterval), minimum: 5)
-            } header: {
-                Text("While the panel is closed")
-            } footer: {
-                SettingsFooter("Dev servers can also keep port sampling running in the background; see Development.")
-            }
+        Section {
+            IntervalRow(title: "Listening ports", help: "Samples listening ports (and connections, if enabled) while the panel is closed. Feeds network timeline events; only the resulting events are stored.", estimate: { _ in "<10 KB/h" }, seconds: optionalBinding(\.sampling.backgroundNetworkInterval), minimum: 5)
+        } header: {
+            Text("While the panel is closed")
+        } footer: {
+            SettingsFooter("Dev servers can also keep port sampling running in the background; see Development.")
         }
         timelineSection {
             Toggle(isOn: binding(\.activity.recordNetworkEvents)) {
@@ -556,62 +528,52 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var securityPane: some View {
-        if Capabilities.supportsPostureChecks {
-            Section {
-                IntervalRow(title: "Posture checks", help: "Offline checks of security settings. First check runs after 60 seconds. Off cancels collection; the last cached result is kept.",
-                    estimate: { _ in "Brief CPU and file/tool activity per run; serial probes capped at 5 s each and 20 s combined. Total resource budget unverified." },
-                    seconds: localBinding(\.security.postureCheckInterval), minimum: 60, defaultSeconds: 21_600)
-            } header: { Text("Scheduled checks") }
-            footer: { SettingsFooter("Expected brief CPU and disk activity per check cycle. Actual total CPU, wall time and energy are unmeasured; command deadlines are limits, not measured resource usage.") }
-        }
-        if Capabilities.supportsPersistenceWatching {
-            Section {
-                Toggle(isOn: localBinding(\.security.watchPersistence)) {
-                    SettingsLabel("Watch persistence", help: "Launch agents, daemons and selected SSH, shell and system files. Off stops the watcher, pending rescans and scheduled persistence polls.",
-                        subtitle: "Expected low idle CPU; file changes trigger hashing and rescans after a 2 s debounce. File reads capped at 1 MiB each. Production CPU/energy impact unmeasured.")
-                }
-                Toggle(isOn: localBinding(\.security.persistenceEnrichmentEnabled)) {
-                    SettingsLabel("Enrich changed items", help: "Offline signature verification, quarantine and location details. Off keeps file hashes and change detection.",
-                        subtitle: "Extra CPU and file reads during changes; at most 20 items per scan, 3 s per item within the scan deadline.")
-                }.disabled(!settings.settings.security.watchPersistence)
-                IntervalRow(title: "Scheduled persistence scans", help: "Polls crontab and, with an enabled v2 helper, background tasks and configuration profiles. No password prompts. Off leaves file watching active.",
-                    estimate: { _ in "Periodic tool/helper CPU and I/O; commands have 5 s deadlines. CPU/energy impact unmeasured." },
-                    seconds: localBinding(\.security.persistencePollInterval), minimum: 3600, defaultSeconds: 3600)
-                    .disabled(!settings.settings.security.watchPersistence)
-            } header: { Text("Persistence monitoring") }
-            footer: { SettingsFooter("Scheduled scans add periodic tool/helper work. File changes can cause CPU and disk bursts, especially with enrichment enabled; production impact is unmeasured. Collection switches stop work. Activity Timeline recording switches only control stored events. Cached results remain available when collection is off.") }
-        }
-        timelineSection {
-            if Capabilities.supportsPostureChecks || Capabilities.supportsPersistenceWatching {
-                Toggle(isOn: binding(\.activity.recordSecurityEvents)) {
-                    SettingsLabel("Security", help: "Security posture and persistence file changes.")
-                }
+        Section {
+            IntervalRow(title: "Posture checks", help: "Offline checks of security settings. First check runs after 60 seconds. Off cancels collection; the last cached result is kept.",
+                estimate: { _ in "Brief CPU and file/tool activity per run; serial probes capped at 5 s each and 20 s combined. Total resource budget unverified." },
+                seconds: localBinding(\.security.postureCheckInterval), minimum: 60, defaultSeconds: 21_600)
+        } header: { Text("Scheduled checks") }
+        footer: { SettingsFooter("Expected brief CPU and disk activity per check cycle. Actual total CPU, wall time and energy are unmeasured; command deadlines are limits, not measured resource usage.") }
+        Section {
+            Toggle(isOn: localBinding(\.security.watchPersistence)) {
+                SettingsLabel("Watch persistence", help: "Launch agents, daemons and selected SSH, shell and system files. Off stops the watcher, pending rescans and scheduled persistence polls.",
+                    subtitle: "Expected low idle CPU; file changes trigger hashing and rescans after a 2 s debounce. File reads capped at 1 MiB each. Production CPU/energy impact unmeasured.")
             }
-            if Capabilities.supportsStartupItems {
-                Toggle(isOn: binding(\.activity.recordStartupEvents)) {
-                    SettingsLabel("Startup items", help: "Login items, launch agents and daemons added, removed or changed.", subtitle: "<1 KB/h")
-                }
+            Toggle(isOn: localBinding(\.security.persistenceEnrichmentEnabled)) {
+                SettingsLabel("Enrich changed items", help: "Offline signature verification, quarantine and location details. Off keeps file hashes and change detection.",
+                    subtitle: "Extra CPU and file reads during changes; at most 20 items per scan, 3 s per item within the scan deadline.")
+            }.disabled(!settings.settings.security.watchPersistence)
+            IntervalRow(title: "Scheduled persistence scans", help: "Polls crontab and, with an enabled v2 helper, background tasks and configuration profiles. No password prompts. Off leaves file watching active.",
+                estimate: { _ in "Periodic tool/helper CPU and I/O; commands have 5 s deadlines. CPU/energy impact unmeasured." },
+                seconds: localBinding(\.security.persistencePollInterval), minimum: 3600, defaultSeconds: 3600)
+                .disabled(!settings.settings.security.watchPersistence)
+        } header: { Text("Persistence monitoring") }
+        footer: { SettingsFooter("Scheduled scans add periodic tool/helper work. File changes can cause CPU and disk bursts, especially with enrichment enabled; production impact is unmeasured. Collection switches stop work. Activity Timeline recording switches only control stored events. Cached results remain available when collection is off.") }
+        timelineSection {
+            Toggle(isOn: binding(\.activity.recordSecurityEvents)) {
+                SettingsLabel("Security", help: "Security posture and persistence file changes.")
+            }
+            Toggle(isOn: binding(\.activity.recordStartupEvents)) {
+                SettingsLabel("Startup items", help: "Login items, launch agents and daemons added, removed or changed.", subtitle: "<1 KB/h")
             }
         }
     }
 
     @ViewBuilder private var developmentPane: some View {
-        if Capabilities.supportsNetworkPortInspection {
-            Section("Dev servers") {
-                summaryToggle(.devServers)
-                Toggle(isOn: binding(\.devTools.backgroundDevServersEnabled)) {
-                    SettingsLabel("Collect dev servers in background", help: "Keeps listening-port sampling and dev server detection running while the panel is closed, even with Listening ports off in Network.")
+        Section("Dev servers") {
+            summaryToggle(.devServers)
+            Toggle(isOn: binding(\.devTools.backgroundDevServersEnabled)) {
+                SettingsLabel("Collect dev servers in background", help: "Keeps listening-port sampling and dev server detection running while the panel is closed, even with Listening ports off in Network.")
+            }
+            Picker("Terminal", selection: binding(\.devTools.terminalApp)) {
+                ForEach(ProjectApplications.installed(ProjectApplications.terminals), id: \.id) { app in
+                    Text(app.name).tag(app.id)
                 }
-                Picker("Terminal", selection: binding(\.devTools.terminalApp)) {
-                    ForEach(ProjectApplications.installed(ProjectApplications.terminals), id: \.id) { app in
-                        Text(app.name).tag(app.id)
-                    }
-                }
-                Picker("Editor", selection: binding(\.devTools.editorApp)) {
-                    Text("None").tag(nil as String?)
-                    ForEach(ProjectApplications.installed(ProjectApplications.editors), id: \.id) { app in
-                        Text(app.name).tag(Optional(app.id))
-                    }
+            }
+            Picker("Editor", selection: binding(\.devTools.editorApp)) {
+                Text("None").tag(nil as String?)
+                ForEach(ProjectApplications.installed(ProjectApplications.editors), id: \.id) { app in
+                    Text(app.name).tag(Optional(app.id))
                 }
             }
         }
@@ -748,12 +710,10 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var automationPane: some View {
-        if Capabilities.supportsControlSocket {
-            Section {
-                Toggle(isOn: localBinding(\.automation.controlSocketEnabled)) {
-                    SettingsLabel("CLI and local control socket", help: "Accepts same-user cached queries and delivery-only alert controls. Off closes the listener and connected followers immediately.",
-                        subtitle: "Expected low idle overhead; requests use cached data/history. Follow adds per-client buffering and 2 s heartbeats. Production budget unverified.")
-                }
+        Section {
+            Toggle(isOn: localBinding(\.automation.controlSocketEnabled)) {
+                SettingsLabel("CLI and local control socket", help: "Accepts same-user cached queries and delivery-only alert controls. Off closes the listener and connected followers immediately.",
+                    subtitle: "Expected low idle overhead; requests use cached data/history. Follow adds per-client buffering and 2 s heartbeats. Production budget unverified.")
             }
         }
         Section {

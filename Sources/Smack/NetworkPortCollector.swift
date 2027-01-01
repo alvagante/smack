@@ -83,12 +83,8 @@ final class NetworkPortCollector: NetworkPortCollecting {
         }
 
         var snapshot = NetworkPortSnapshot(timestamp: timestamp, ports: ports, connections: connections, warning: nil)
-        if deniedProcessCount > 0 {
-            if Capabilities.isSandboxed && connections.isEmpty {
-                snapshot.warning = "Network inspection is limited by the App Sandbox; processes owned by other users are unavailable."
-            } else if connections.isEmpty {
-                snapshot.warning = "Network inspection is unavailable for \(deniedProcessCount) process(es); results may be incomplete."
-            }
+        if deniedProcessCount > 0, connections.isEmpty {
+            snapshot.warning = "Network inspection is unavailable for \(deniedProcessCount) process(es); results may be incomplete."
         }
         return snapshot
     }

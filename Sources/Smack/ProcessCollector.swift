@@ -26,9 +26,7 @@ actor ProcessCollector: ProcessMetricsCollecting {
             guard !Task.isCancelled else { return nil }
             builder.updateApplicationMetadata(metadata)
         }
-        // App Sandbox denies proc_pid_rusage for other processes; skip the failing calls
-        // instead of generating a denied syscall for every process on every sample.
-        let records = ProcessSampling.records(restrictUsageToCurrentProcess: Capabilities.isSandboxed, pathCache: &pathCache)
+        let records = ProcessSampling.records(pathCache: &pathCache)
         return builder.build(records: records, timestamp: Date(), metadata: metadata)
     }
 

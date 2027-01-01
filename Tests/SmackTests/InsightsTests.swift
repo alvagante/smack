@@ -255,16 +255,15 @@ private func writer(_ name: String, pid: Int32, at time: Double, diskWrite: Doub
 
 @Test func insightsSourcesFollowRecordingSettings() {
     var settings = CollectionSettings()
-    let defaults = InsightsSources(settings: settings, supportsConnections: true)
+    let defaults = InsightsSources(settings: settings)
     #expect(defaults.processHistory && defaults.processEvents)
     #expect(!defaults.connectionEvents, "connection events are opt-in")
     settings.activity.recordConnectionEvents = true
-    #expect(InsightsSources(settings: settings, supportsConnections: true).connectionEvents)
-    #expect(!InsightsSources(settings: settings, supportsConnections: false).connectionEvents, "App Store build records no connections")
+    #expect(InsightsSources(settings: settings).connectionEvents)
     settings.activity.recordNetworkEvents = false
-    #expect(!InsightsSources(settings: settings, supportsConnections: true).connectionEvents)
+    #expect(!InsightsSources(settings: settings).connectionEvents)
     settings.activity.recordActivity = false
-    #expect(!InsightsSources(settings: settings, supportsConnections: true).processEvents)
+    #expect(!InsightsSources(settings: settings).processEvents)
     settings.history.processHistoryTopCount = 50
     #expect(InsightsSources(settings: settings).processHistoryTopCount == 50)
     settings.history.recordProcessHistory = false
@@ -301,10 +300,10 @@ private func writer(_ name: String, pid: Int32, at time: Double, diskWrite: Doub
     ])
     let model = InsightsModel(history: repository)
     var settings = CollectionSettings()
-    await model.refreshDigestIfStale(sources: InsightsSources(settings: settings, supportsConnections: true), now: now)
+    await model.refreshDigestIfStale(sources: InsightsSources(settings: settings), now: now)
     #expect(model.digest?.newExternalPrograms == [])
     settings.activity.recordConnectionEvents = true
-    await model.refreshDigestIfStale(sources: InsightsSources(settings: settings, supportsConnections: true), now: now.addingTimeInterval(1))
+    await model.refreshDigestIfStale(sources: InsightsSources(settings: settings), now: now.addingTimeInterval(1))
     #expect(model.digest?.newExternalPrograms == ["newtool"], "a source change bypasses the five-minute cache")
 }
 

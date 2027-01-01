@@ -157,7 +157,7 @@ enum ProcessProvenanceResolver {
 
     // MARK: Translation
 
-    /// nil when the process cannot be inspected (sandbox, other user) instead of a guess.
+    /// nil when the process cannot be inspected (other user) instead of a guess.
     static func isTranslated(pid: Int32) -> Bool? {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
@@ -344,7 +344,6 @@ enum GatekeeperCheck {
 
     /// Direct build only, and only on an explicit user action.
     static func assess(path: String) async -> String {
-        guard Capabilities.supportsGatekeeperCheck else { return "Unavailable in the App Store build." }
         let result = await CommandRunner.run("/usr/sbin/spctl", ["--assess", "--type", "execute", "-vv", path], timeout: timeout, outputLimit: 4096)
         if result.timedOut { return "spctl did not answer within \(Int(timeout)) seconds and was stopped." }
         let text = (result.output + result.error).prefix(4096).trimmingCharacters(in: .whitespacesAndNewlines)

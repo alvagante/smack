@@ -4,6 +4,12 @@ All notable changes to Smack are documented in this file.
 
 ## [Unreleased]
 
+Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Settings > About, in `smack status` and in baselines.
+
+### Removed
+
+- **App Store Build:** the sandboxed build variant, its compile flag, entitlements and workflow are gone. It was never distributed. Nothing changes in the released app; exports and `smack status` still report `flavor` as `direct`. No cost.
+
 ### Changed
 
 - **Interface freed when closed:** the window's content is built on the first open, so starting Smack at login builds none, and it is freed once the window has been closed for five minutes. Reopening sooner finds the Page as it was; later, the same Page opens afresh, without its scroll position, search text or Profiling Run output. No cost while closed beyond one timer per close. Measured closed for 10 minutes: 0.57% of one core and 129 MB before the release, 0.31% and 119 MB after it. Details in docs/development/measurements/release-foreground-20270101.md.

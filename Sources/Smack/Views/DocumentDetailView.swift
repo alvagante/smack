@@ -148,7 +148,7 @@ struct DocumentDetailView: View {
         }
         .background(MonitorStyle.page)
         .task(id: "\(path):\(visibility.visible):\(revision)") {
-            guard visibility.visible, !Capabilities.isSandboxed else { return }
+            guard visibility.visible else { return }
             await model.load(path)
         }
         .onChange(of: path) { _, _ in previewing = false }

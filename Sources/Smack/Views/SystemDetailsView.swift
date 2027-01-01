@@ -27,15 +27,12 @@ struct SystemDetailsView: View {
                     ForEach(SystemInformation.sections(gpuName: store.system?.gpuName ?? "", gpuCoreCount: store.system?.gpuCoreCount)) { section in
                         SystemInformationCard(section: section, revealsSensitive: $revealsIdentifiers)
                     }
-                    if Capabilities.supportsPowerAssertions {
-                        PowerAssertionsCard(state: powerAssertions.state)
-                    }
+                    PowerAssertionsCard(state: powerAssertions.state)
                 }
                 .padding([.horizontal, .bottom])
             }
         }
         .task(id: visibility.visible) {
-            guard Capabilities.supportsPowerAssertions else { return }
             await powerAssertions.monitor(visible: visibility.visible)
         }
     }

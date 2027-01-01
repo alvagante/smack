@@ -5,7 +5,7 @@ requested version. Version 2 adds `devservers`, `who`, `agents` and `baseline`; 
 is shared. Unsupported versions receive unsupportedVersion; version 2 clients reject a version 1
 app's unsupportedVersion response.
 
-Direct builds expose a same-effective-UID Unix socket. App Store builds expose no socket or CLI.
+Smack exposes a same-effective-UID Unix socket.
 CLI and typed App Intents use the same cached projections and bounded history queries.
 No operation starts collection, process inspection, enrichment or helper work.
 Posture is unavailable until its scheduled producer publishes or restores a persisted snapshot.

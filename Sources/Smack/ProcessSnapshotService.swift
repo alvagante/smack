@@ -19,7 +19,7 @@ actor ProcessSnapshotService: ProcessMetricsCollecting {
 
     func setNetworkSampling(visible: Bool, interval: TimeInterval?) async {
         await network.setInterval(interval)
-        await network.setVisible(visible && !Capabilities.isSandboxed)
+        await network.setVisible(visible)
     }
 
     func collectProcessSnapshot(includePrivileged: Bool) async -> ProcessSnapshot? {

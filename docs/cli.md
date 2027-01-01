@@ -44,7 +44,7 @@ snapshot confirms the listener, and `end unknown` otherwise. A Smack without thi
 | `summary` | One record: the Summary digest of the last 24 hours | fixed |
 | `disk` | Programs by bytes written (logical writes; `lowerBound` when only the busiest processes are stored) | `--since`, default 24 hours |
 | `churn` | Programs by starts, with `restartsOften` | `--since`, default 24 hours |
-| `destinations` | Program and public host pairs first seen (Direct Build only) | last 24 hours, fixed |
+| `destinations` | Program and public host pairs first seen | last 24 hours, fixed |
 | `crashes` | Diagnostic reports per program, by kind from the file name, with the latest report | `--since`, default 24 hours |
 | `pattern` | Seven rows, Monday first: average of `--metric` (default `cpu`) for hours `h00` to `h23`; empty when not recorded | `--since`, default 28 days |
 

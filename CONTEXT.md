@@ -10,13 +10,11 @@ Smack is a monitor: its own CPU, memory and disk footprint is part of the produc
 
 ```bash
 swift test --no-parallel                                   # full suite; CI runs it serially
-swift build -Xswiftc -DSMACK_APP_STORE --product Smack     # the App Store flavor must still compile
-Scripts/build-app.sh && open dist/Smack.app               # direct app bundle; needs full Xcode
+Scripts/build-app.sh && open dist/Smack.app               # app bundle; needs full Xcode
 ```
 
 - Swift 6, macOS 15+, Swift Testing (`@Test`, `#expect`). No third-party dependencies; don't add any.
 - Targets: `Smack` (app), `SmackIPC` (shared types and socket protocol), `SmackCLI`, `SmackHelper` (root daemon).
-- Direct-only code goes behind `#if !SMACK_APP_STORE`. Capabilities per flavor live in `Capabilities.swift`.
 - Run one copy of Smack at a time: two instances fight over the helper and the control socket.
 - Opt-in tests are gated by `SMACK_*` environment variables (benchmarks, live system checks, UI previews). CI also runs the release performance budgets: `SMACK_PERFORMANCE_BUDGETS=1 SMACK_AGENT_BENCHMARK=1 swift test -c release --filter <test>`. A budget exceeded by up to 50% only warns (`PerformanceBudget`); beyond that CI fails.
 
@@ -220,7 +218,7 @@ Live receive and send throughput of one process or Application; never stored in 
 _Avoid_: Network Activity (system-wide), bandwidth
 
 **Unavailable**:
-A metric the system or sandbox does not expose; shown as "Unavailable", never as zero.
+A metric the system does not expose; shown as "Unavailable", never as zero.
 _Avoid_: Zero, N/A, missing
 
 ### Collection and history
@@ -394,23 +392,11 @@ _Avoid_: Inspector, details pane
 One category of the user's home browsed as a unit: dotfiles, XDG configuration, preferences, application support, launch agents, app and group containers, or Library.
 _Avoid_: Folder, location
 
-### Safety and distribution
+### Safety
 
 **Confirmed Action**:
 A state-changing operation (signal, uninstall, package or container action, Startup Item toggle) that shows its exact targets and re-validates them right before acting.
 _Avoid_: Command, operation
-
-**Distribution Flavor**:
-A build variant with a fixed set of capabilities: the Direct Build or the App Store Build.
-_Avoid_: Edition, version
-
-**Direct Build**:
-The Developer ID or self-signed flavor, with every feature, including the Privileged Helper and all local environment pages.
-_Avoid_: Full version, pro
-
-**App Store Build**:
-The sandboxed flavor: no Privileged Helper, Native Menu-Bar Items, Network Ports, Startup Items, Profiling Runs, Terminate or Force Kill, and no local environment pages.
-_Avoid_: Lite, sandbox mode
 
 ### Settings
 
@@ -478,7 +464,6 @@ A Setting a Performance Preset sets must be added to `PerformancePreset.apply`, 
 
 **Behavior rules.**
 - Dependent Settings appear only while their parent is on; they keep their value while hidden.
-- Hide, never disable, a row or pane the current Distribution Flavor cannot support.
 - Display-only Settings save without restarting collection; collection Settings restart it.
 - Every new Setting has a default, a valid range clamped on load, and a value for older saved settings that lack it.
 - Destructive buttons (Delete, Quit) go in the last section of their pane; those that destroy data confirm before acting.

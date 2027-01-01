@@ -165,7 +165,6 @@ actor AgentSessionTracker {
     }
 
     func update(_ snapshot: ProcessSnapshot, network: NetworkPortSnapshot? = nil) async -> (sessions: [AgentSession], events: [ActivityEvent]) {
-        guard !Capabilities.isSandboxed else { return ([], []) }
         guard !Task.isCancelled, (latestRequest ?? lastTimestamp).map({ snapshot.timestamp > $0 }) ?? true else { return (ordered(), []) }
         let all = snapshot.applications.flatMap(\.processes) + snapshot.backgroundProcesses
         guard !all.isEmpty, snapshot.warning == nil else { return (ordered(), []) }

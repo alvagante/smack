@@ -68,9 +68,9 @@ struct DocumentsTests {
         #expect(result.error != nil)
     }
 
-    @Test @MainActor func documentsBelongsToWorkAndIsHiddenInSandbox() {
+    @Test @MainActor func documentsBelongsToWork() {
         let routes = MonitorNavigation.sections(settings: CollectionSettings(), hasBattery: true).flatMap(\.routes)
-        #expect(routes.contains(.documents) == !Capabilities.isSandboxed)
+        #expect(routes.contains(.documents))
         #expect(AppRoute.documents.category == .work)
     }
 }

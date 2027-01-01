@@ -6,15 +6,13 @@ struct InstalledAppsSummaryTile: View {
     var open: () -> Void
 
     var body: some View {
-        if !Capabilities.isSandboxed {
-            SummaryTile(route: .installedApps,
-                headline: model.snapshot.map { "\($0.apps.count) apps" } ?? (model.loading ? "Discovering…" : "Browse apps"),
-                caption: model.snapshot.map { value in
-                    value.apps.contains { $0.sizeBytes != nil } || value.measured
-                        ? "\(Formatting.bytes(value.totalBytes))\(value.measured ? "" : " measured")" : "Sizes not measured"
-                } ?? "Sizes and uninstall", open: open)
-                .task { if model.snapshot == nil { await model.refresh() } }
-        }
+        SummaryTile(route: .installedApps,
+            headline: model.snapshot.map { "\($0.apps.count) apps" } ?? (model.loading ? "Discovering…" : "Browse apps"),
+            caption: model.snapshot.map { value in
+                value.apps.contains { $0.sizeBytes != nil } || value.measured
+                    ? "\(Formatting.bytes(value.totalBytes))\(value.measured ? "" : " measured")" : "Sizes not measured"
+            } ?? "Sizes and uninstall", open: open)
+            .task { if model.snapshot == nil { await model.refresh() } }
     }
 }
 

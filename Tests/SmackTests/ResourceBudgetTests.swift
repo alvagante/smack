@@ -294,7 +294,6 @@ struct ResourceBudgetTests {
         #expect(InstalledAppsCollector.allocatedSize(of: root) != nil)
     }
 
-    #if !SMACK_APP_STORE
     private actor SlowHost {
         var calls = 0
         var continuation: CheckedContinuation<[NativeMenuBarItemSource]?, Never>?
@@ -324,7 +323,6 @@ struct ResourceBudgetTests {
         model.setPanelVisible(false)
         #expect(HostedMenuBarDiscovery.items(hostPID: 123, budget: 0, displayBounds: .zero, currentPID: 1, windowInfo: { _ in nil }) == nil)
     }
-    #endif
 }
 
 extension ResourceBudgetTests {
@@ -384,8 +382,7 @@ extension ResourceBudgetTests {
         #expect(CollectionScheduler.maintenancePassInterval * Double(CollectionScheduler.historyMaintenancePasses) == 1_800)
     }
 
-    /// Crash Trends list the report folders once per Insights load, never for the Summary digest, and not at all
-    /// where the flavor cannot read them. The Weekly Pattern reloads on its metric, not on the range picker.
+    /// Crash Trends list the report folders once per Insights load and never for the Summary digest. The Weekly Pattern reloads on its metric, not on the range picker.
     @Test @MainActor func insightsScanReportsOnlyWhenThePageLoads() async throws {
         let directory = try obsTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -396,7 +393,7 @@ extension ResourceBudgetTests {
             return TimelineSources.Result(events: [], message: nil)
         }
         let now = Date(timeIntervalSince1970: 1_000_000)
-        let model = InsightsModel(history: repository, reportScan: scan, supportsReports: true)
+        let model = InsightsModel(history: repository, reportScan: scan)
         await model.refreshDigestIfStale(sources: InsightsSources(settings: CollectionSettings()), now: now)
         #expect(scans.withLock { $0.isEmpty })
         await model.load(now: now)
@@ -405,9 +402,5 @@ extension ResourceBudgetTests {
         #expect(model.pattern == nil, "the pattern loads on its own task")
         await model.loadPattern(now: now)
         #expect(model.pattern?.window == DateInterval(start: now.addingTimeInterval(-WeeklyPattern.lookback), end: now))
-        let unsupported = InsightsModel(history: repository, reportScan: scan, supportsReports: false)
-        await unsupported.load(now: now)
-        #expect(scans.withLock { $0.count } == 1)
-        #expect(unsupported.crashes == nil)
     }
 }

@@ -80,7 +80,6 @@ struct CPUStatsRow: View {
     }
 
     private var temperature: String {
-        guard Capabilities.flavor != .appStore else { return "–" }
         guard let sensors = store.system?.temperatures else { return "Reading…" }
         return CPUReadings.dieTemperature(sensors).map { "\(Int($0.rounded())) °C" } ?? "–"
     }
@@ -95,9 +94,8 @@ struct CPUStatsRow: View {
         }
     }
 
-    /// Hidden on the App Store build and on Macs without fans; shown while the first reading is pending.
+    /// Hidden on Macs without fans; shown while the first reading is pending.
     private var showsFans: Bool {
-        guard Capabilities.flavor != .appStore else { return false }
         return store.system?.fans.map { !$0.isEmpty } ?? true
     }
 

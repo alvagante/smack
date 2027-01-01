@@ -1,4 +1,3 @@
-#if !SMACK_APP_STORE
 import AppKit
 import ApplicationServices
 
@@ -148,4 +147,3 @@ enum HostedMenuBarDiscovery {
         }
     }
 }
-#endif

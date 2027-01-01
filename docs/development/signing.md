@@ -7,16 +7,14 @@ Smack needs Screen Recording and Accessibility for the native menu-bar feature. 
 | Ad hoc (`-`) | `cdhash H"..."` | No, every build is a new identity | No |
 | Self-signed certificate | `identifier "it.lab42.smack" and certificate ... = H"..."` | Yes | No |
 | Developer ID + notarization | Developer ID chain + Team ID | Yes | Yes |
-| Apple Distribution + App Store profile | Apple Distribution chain + Team ID | Yes | App Store only |
 
-Smack ships through Homebrew using the direct build, which is not sandboxed and embeds
-a root sampling helper. App Store distribution is not planned. The repository still
-contains an App Store build variant; see [distribution.md](distribution.md) for its matrix.
+Smack ships through Homebrew and GitHub releases, is not sandboxed and embeds a root sampling
+helper. See [distribution.md](distribution.md).
 
 `Scripts/build-app.sh` picks the identity in this order and prints the one it used:
 
 1. `$SMACK_SIGN_IDENTITY`, if set (`-` forces ad hoc)
-2. The first valid `Developer ID Application:` identity in the keychain (direct flavor only)
+2. The first valid `Developer ID Application:` identity in the keychain
 3. `Smack Local Dev`, if that code-signing identity is in the keychain
 4. Ad hoc, with a warning
 
@@ -116,7 +114,7 @@ the first notarized release.
 ### Hardened runtime, helper signing, and Team ID
 
 `build-app.sh` adds `--options runtime --timestamp` when the identity starts with
-`Developer ID Application:` and the flavor is `direct`. It signs `SmackHelper` before the
+`Developer ID Application:`. It signs `SmackHelper` before the
 app so the nested executable is sealed correctly. The direct app includes the Apple Events
 entitlement from Smack-direct.entitlements.
 
@@ -191,45 +189,6 @@ commands.
 ### Switching identities
 
 Grants follow the certificate. Moving from the self-signed certificate to Developer ID resets Screen Recording and Accessibility once on your own Mac. After that, users keep their grants across updates as long as every release is signed with the same Team ID.
-
-The App Store build has no Screen Recording, Accessibility, or privileged helper, so its
-only persistent state is the app container.
-
-## Mac App Store
-
-The App Store build uses Apple Distribution signing, the App Sandbox, and an embedded
-provisioning profile. It is a separate workflow from the Developer ID release.
-
-Required secrets or local files:
-
-- Apple Distribution certificate and private key
-- `3rd Party Mac Developer Installer` certificate for the `.pkg`
-- App Store provisioning profile for `it.lab42.smack`
-
-Build and package:
-
-```bash
-export SMACK_FLAVOR=app-store
-export SMACK_SIGN_IDENTITY="Apple Distribution: Alessandro Franceschi (TEAMID)"
-export SMACK_PROVISIONING_PROFILE="$PWD/Smack_AppStore.provisionprofile"
-Scripts/build-app.sh release
-
-productbuild --component dist/Smack.app /Applications \
-  --sign "3rd Party Mac Developer Installer: Alessandro Franceschi (TEAMID)" \
-  dist/Smack.pkg
-```
-
-Verify the sandbox entitlement and the absence of the helper before uploading:
-
-```bash
-codesign -d --entitlements :- dist/Smack.app | grep com.apple.security.app-sandbox
-test ! -e dist/Smack.app/Contents/MacOS/SmackHelper
-test ! -e dist/Smack.app/Contents/Library/LaunchDaemons
-```
-
-App Review must be told why Smack reads process information. It uses public libproc APIs
-only, requests no TCC permissions, and runs no external tools. The full matrix is in
-[distribution.md](distribution.md).
 
 ## Releasing without Developer ID
 

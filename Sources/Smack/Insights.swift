@@ -24,11 +24,11 @@ struct InsightsSources: Sendable, Equatable {
     var processEvents: Bool
     var connectionEvents: Bool
 
-    init(settings: CollectionSettings, supportsConnections: Bool = Capabilities.supportsNetworkPortInspection) {
+    init(settings: CollectionSettings) {
         processHistory = settings.history.recordProcessHistory
         processHistoryTopCount = settings.history.recordProcessHistory ? settings.history.processHistoryTopCount : 0
         processEvents = settings.activity.records(.processes)
-        connectionEvents = supportsConnections && settings.activity.records(.network) && settings.activity.recordConnectionEvents
+        connectionEvents = settings.activity.records(.network) && settings.activity.recordConnectionEvents
     }
 }
 

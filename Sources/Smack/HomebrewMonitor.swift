@@ -97,7 +97,6 @@ struct BrewCollector: Sendable {
     }
 
     static func executable() -> String? {
-        guard !Capabilities.isSandboxed else { return nil }
         let path = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map { "\($0)/brew" }
         return (["/opt/homebrew/bin/brew", "/usr/local/bin/brew"] + path)
             .first { FileManager.default.isExecutableFile(atPath: $0) }

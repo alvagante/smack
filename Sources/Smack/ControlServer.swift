@@ -1,4 +1,3 @@
-#if !SMACK_APP_STORE
 import Foundation
 import Darwin
 import SmackIPC
@@ -202,4 +201,3 @@ final class ControlServer: @unchecked Sendable {
     }
     deinit { stop(); close(directoryFD) }
 }
-#endif

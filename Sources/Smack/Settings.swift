@@ -296,7 +296,6 @@ struct PanelSettings: Codable, Equatable, Sendable {
         hoverDelay = min(max(hoverDelay, 0), 2)
         hoverGracePeriod = min(max(hoverGracePeriod, 0), 5)
         glassOpacity = min(max(glassOpacity, CollectionSettings.glassOpacityRange.lowerBound), CollectionSettings.glassOpacityRange.upperBound)
-        if !Capabilities.supportsNativeMenuBarIcons { showMenuBarItems = false }
         summaryLayout.validate()
         if let frame = savedWindowFrame, frame.width < 1 || frame.height < 1 {
             savedWindowFrame = nil
@@ -371,8 +370,6 @@ struct SamplingSettings: Codable, Equatable, Sendable {
         if !S.constrainedPowerChoices.contains(constrainedPowerMultiplier) { constrainedPowerMultiplier = 1 }
         processNetworkRateSeconds = min(max(processNetworkRateSeconds, S.processNetworkRateRange.lowerBound), S.processNetworkRateRange.upperBound)
         if !S.fileActivityChoices.contains(fileActivitySeconds) { fileActivitySeconds = 5 }
-        if !Capabilities.supportsPrivilegedSampling { privilegedSampling = false }
-        if Capabilities.isSandboxed { backgroundInventoryInterval = nil }
     }
 
     init() {}
@@ -539,12 +536,6 @@ struct SecuritySettings: Codable, Equatable, Sendable {
         if let interval = postureCheckInterval { postureCheckInterval = min(max(interval, 60), 86_400) }
         if let interval = persistencePollInterval { persistencePollInterval = interval.isFinite ? min(max(interval, 3600), 86_400) : 3600 }
         baselineRetentionCount = min(max(baselineRetentionCount, 1), 1000)
-        if !Capabilities.supportsPostureChecks { postureCheckInterval = nil }
-        if !Capabilities.supportsPersistenceWatching {
-            watchPersistence = false
-            persistencePollInterval = nil
-            persistenceEnrichmentEnabled = false
-        }
     }
 
     init() {}
@@ -587,7 +578,6 @@ struct AutomationSettings: Codable, Equatable, Sendable {
     var urlNavigationEnabled = true
 
     mutating func validate() {
-        if !Capabilities.supportsControlSocket { controlSocketEnabled = false }
     }
 
     init() {}

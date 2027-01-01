@@ -211,7 +211,6 @@ private final class HelperListenerFixture: NSObject, NSXPCListenerDelegate, @unc
     #expect(service.calls.withLock { $0.versions == 2 && $0.operations == 2 })
 }
 
-#if !SMACK_APP_STORE
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_HELPER_HOUR"] == "1", "One-hour isolated production timer and XPC lifecycle"))
 func helperHourLongPollingLifecycle() async throws {
     try await checkHelperPollingLifecycle(interval: 3600, observation: .seconds(60))
@@ -263,9 +262,7 @@ func helperHourLongPollingLifecycle() async throws {
     print("helper lifecycle: elapsed \(started.duration(to: .now)), scheduled \(interval) s, one poll, one negotiation, two operations, stopped")
 }
 
-#endif
 
-#if !SMACK_APP_STORE
 private final class PollingHelperFixture: OldHelperFixture, @unchecked Sendable {
     let calls = Mutex((btm: 0, profiles: 0))
     override func collectSnapshot(reply: @escaping (Data?, String?) -> Void) {
@@ -323,9 +320,7 @@ private final class PollingHelperFixture: OldHelperFixture, @unchecked Sendable 
     await cancelled.value
     #expect(service.calls.withLock { $0.btm == 2 && $0.profiles == 2 })
 }
-#endif
 
-#if !SMACK_APP_STORE
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_MANUAL_BTM"] == "1", "Explicit host BTM read without helper client"))
 func helperAbsentManualBTMCollection() async {
     let automatic = await StartupItemCollector.collect(includeBackgroundTasks: false, removedLoginItems: [])
@@ -336,4 +331,3 @@ func helperAbsentManualBTMCollection() async {
     #expect(manual.includedCategories.isSuperset(of: StartupInventory.backgroundTaskCategories))
     print("manual BTM without helper client: automatic excluded BTM, explicit scan included BTM, \(manual.items.count) items")
 }
-#endif

@@ -246,7 +246,6 @@ struct DockerCollector: Sendable {
     }
 
     static func executable() -> String? {
-        guard !Capabilities.isSandboxed else { return nil }
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let candidates = ["/usr/local/bin/docker", "/opt/homebrew/bin/docker", "\(home)/.docker/bin/docker",
                           "/Applications/Docker.app/Contents/Resources/bin/docker",

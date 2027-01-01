@@ -91,10 +91,6 @@ final class SystemCollector: SystemMetricsCollecting {
     /// GPU statistics does not enumerate services on every sample.
     private var acceleratorRetryAfter: TimeInterval = 0
     private static let acceleratorRetryInterval: TimeInterval = 60
-#if SMACK_APP_STORE
-    private func readTemperatures() -> [TemperatureSensor] { [] }
-    private func readFans() -> [FanSample] { [] }
-#else
     /// Created on first use, so the IOHID client exists only once someone opened the thermal page.
     private var thermalSensors: ThermalSensorReader?
     private func readTemperatures() -> [TemperatureSensor] {
@@ -107,7 +103,6 @@ final class SystemCollector: SystemMetricsCollecting {
         if fanReader == nil { fanReader = SMCFanReader() }
         return fanReader?.read() ?? []
     }
-#endif
 
     init() {
         gpuName = Self.readGPUName()

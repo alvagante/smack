@@ -60,7 +60,7 @@ enum ProcessTreeBuilder {
 
         var roots: [ProcessTreeNode] = []
 
-        // launchd first when visible, or synthetic when its children exist but it is hidden (sandbox).
+        // launchd first when visible, or synthetic when its children exist but it is hidden.
         if let launchd = byPID[1] {
             roots.append(node(for: launchd))
         } else if let children = childrenOf[1], !children.isEmpty {

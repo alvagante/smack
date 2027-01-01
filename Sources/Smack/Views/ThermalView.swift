@@ -33,7 +33,7 @@ struct ThermalView: View {
                             Text("macOS’s coarse thermal-pressure classification, not a temperature measurement. Above Nominal, the system starts limiting performance.")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
-                        if Capabilities.flavor != .appStore, let fans, !fans.isEmpty {
+                        if let fans, !fans.isEmpty {
                             MetricCard(title: "Fans", systemImage: "fan", color: .teal) {
                                 ForEach(fans) { fan in fanRow(fan) }
                                 Text("Read from the System Management Controller.").font(.caption).foregroundStyle(.secondary)
@@ -52,7 +52,7 @@ struct ThermalView: View {
 
     @ViewBuilder
     private var sensorContent: some View {
-        if Capabilities.flavor != .appStore, sensors == nil {
+        if sensors == nil {
             Text("Reading sensors…").foregroundStyle(.secondary)
         } else if let sensors, !sensors.isEmpty {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 6) {
@@ -69,9 +69,7 @@ struct ThermalView: View {
             Text("Read from hardware sensors through an undocumented system interface; names and availability vary by Mac model. Identically named sensors show the hottest reading.")
                 .font(.caption).foregroundStyle(.secondary)
         } else {
-            Text(Capabilities.flavor == .appStore
-                 ? "Sensor temperatures are not available in the App Store version."
-                 : "No temperature sensors are available on this Mac.")
+            Text("No temperature sensors are available on this Mac.")
                 .foregroundStyle(.secondary)
         }
     }
