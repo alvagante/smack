@@ -3,7 +3,7 @@ import Testing
 @testable import Smack
 
 @Test func relaunchHandoffIsReadOnceAndOnlyWhenFresh() throws {
-    let directory = try makeTestTempDir()
+    let directory = try obsTemporaryDirectory()
     defer { try? FileManager.default.removeItem(at: directory) }
     let file = RelaunchHandoff.file(in: directory)
     let saved = Date(timeIntervalSince1970: 1_000)
