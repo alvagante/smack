@@ -539,7 +539,9 @@ private func makeTestTempDir() throws -> URL {
         let store = MonitorStore(settingsStore: settingsStore, history: history, scheduler: scheduler)
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         defer { NSStatusBar.system.removeStatusItem(statusItem) }
-        let controller = PanelController(store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem)
+        // Unnamed, so a frame saved by an earlier run on this Mac is not restored.
+        let controller = PanelController(store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
+                                         frameAutosaveName: nil)
         controller.showPinned()
         defer { controller.close() }
         let panel = controller.window
