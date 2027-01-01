@@ -305,6 +305,76 @@ private func makeTestTempDir() throws -> URL {
         #expect(second.window.frame == moved)
     }
 
+    /// Ticking views keep redrawing in a closed window for as long as it holds them.
+    @Test(arguments: [WindowStyle.panel, .standardWindow])
+    func closedWindowHoldsNoContentUntilReopened(style: WindowStyle) throws {
+        let directory = try makeTestTempDir()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
+        let suiteName = "PanelControllerTests-Content-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = SettingsStore(defaults: defaults, legacyDefaults: nil)
+        settingsStore.update {
+            $0.panel.panelSound = .none
+            $0.panel.windowStyle = style
+        }
+        let client = PrivilegedSamplingClient()
+        let scheduler = CollectionScheduler(
+            systemCollector: SystemCollector(),
+            processCollector: ProcessSnapshotService(local: ProcessCollector(), privileged: client),
+            inventoryCollector: InventoryCollector(privileged: client),
+            networkPortCollector: NetworkPortCollector(privileged: client),
+            history: history,
+            settings: settingsStore.settings,
+            onSystem: { _ in },
+            onProcesses: { _ in },
+            onInventory: { _, _ in },
+            onNetworkPorts: { _ in }
+        )
+        let store = MonitorStore(settingsStore: settingsStore, history: history, scheduler: scheduler)
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        defer { NSStatusBar.system.removeStatusItem(statusItem) }
+        var removals: [@MainActor () -> Void] = []
+        let controller = PanelController(
+            store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
+            setActivationPolicy: { _ in }, activate: {}, frameAutosaveName: nil,
+            reduceMotion: { true }, deferFrameSave: { _ in }, deferContentRemoval: { removals.append($0) }
+        )
+        defer { controller.close() }
+
+        controller.open()
+        let content = try #require(controller.window.contentViewController)
+        let titleBar = try #require(controller.window.titlebarAccessoryViewControllers.first)
+        let frame = controller.window.frame
+
+        controller.close()
+        #expect(removals.count == 1)
+        removals.removeFirst()()
+        #expect(controller.window.contentViewController == nil)
+        #expect(controller.window.titlebarAccessoryViewControllers.isEmpty)
+        #expect(content.view.window == nil && titleBar.view.window == nil)
+
+        // The same controllers come back, so the Page keeps its state, and the window keeps its place.
+        controller.open()
+        #expect(controller.window.contentViewController === content)
+        #expect(controller.window.titlebarAccessoryViewControllers == [titleBar])
+        #expect(controller.window.frame == frame)
+
+        // Reopened before the removal ran: the visible window keeps its content.
+        controller.close()
+        controller.open()
+        removals.forEach { $0() }
+        #expect(controller.window.contentViewController === content)
+
+        // A style change while closed builds a window that holds nothing until it opens.
+        controller.close()
+        settingsStore.update { $0.panel.windowStyle = style == .panel ? .standardWindow : .panel }
+        #expect(controller.window.contentViewController == nil)
+        controller.open()
+        #expect(controller.window.contentViewController === content)
+    }
+
     @Test func savingTheWindowFrameDoesNotReapplyFeatureSettings() throws {
         let directory = try makeTestTempDir()
         defer { try? FileManager.default.removeItem(at: directory) }
