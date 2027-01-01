@@ -42,6 +42,7 @@ struct AgentDetailView: View {
     @State private var selectedArtifact: String?
     @State private var query = ""
     @StateObject private var browser = UserHomeMonitor()
+    @Environment(\.sessionTimelineExpanded) private var expanded
     @AppStorage(FileContentsScrollView<EmptyView>.wrapKey) private var wrap = false
 
     private var agents: [InstalledAgent] {
@@ -63,8 +64,10 @@ struct AgentDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            AgentPageHeader(model: model, mode: $mode)
-            Divider()
+            if !expanded.wrappedValue {
+                AgentPageHeader(model: model, mode: $mode)
+                Divider()
+            }
             if mode == .sessions {
                 AgentSessionsView(live: model.live, store: store, selectedID: session)
             } else if mode == .saved {

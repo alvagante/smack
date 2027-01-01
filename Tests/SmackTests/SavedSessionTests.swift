@@ -113,6 +113,32 @@ private struct MeasuredTimeline<Content: View>: View {
     }
 }
 
+@MainActor private final class MeasuredSize { var size = CGSize.zero }
+
+/// Expanded, a Detail Page gives the Session Timeline the room its header and section sidebar took.
+@Test @MainActor func expandedSessionTimelineHidesWhatSurroundsIt() {
+    func contentSize(expanded: Bool) -> CGSize {
+        let measured = MeasuredSize()
+        let layout = DetailSectionLayout(groups: [DetailSectionGroup(title: "", sections: [
+            DetailSection(id: 1, title: "Agents", systemImage: "sparkles", color: .purple)
+        ])], selection: .constant(1), scrolls: false) {
+            Color.clear.frame(height: 100)
+        } content: {
+            GeometryReader { proxy in
+                let _ = measured.size = proxy.size
+                Color.clear
+            }
+        }
+        let host = NSHostingView(rootView: layout.environment(\.sessionTimelineExpanded, .constant(expanded)).frame(width: 1_000, height: 700))
+        host.frame = NSRect(x: 0, y: 0, width: 1_000, height: 700)
+        host.layoutSubtreeIfNeeded()
+        return measured.size
+    }
+    let normal = contentSize(expanded: false), expanded = contentSize(expanded: true)
+    #expect(expanded.width >= normal.width + 200)
+    #expect(expanded.height >= normal.height + 100)
+}
+
 /// The under-timeline Event Details strip scrolls its whole column, so even a long prompt answers within its
 /// bounded height; the beside column keeps its own scrolling region and stays 320 points wide.
 @Test @MainActor func eventDetailsFitBesideAndScrollUnderTheTimeline() async throws {

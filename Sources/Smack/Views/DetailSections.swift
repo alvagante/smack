@@ -15,9 +15,9 @@ struct DetailSectionGroup<ID: Hashable>: Identifiable {
     let sections: [DetailSection<ID>]
 
     /// The sections listed in the sidebar: all of them, or only the selected one while the group is closed.
-    /// The untitled first group is always open.
-    func visibleSections(open: Set<String>, selection: ID) -> [DetailSection<ID>] {
-        title.isEmpty || open.contains(title) ? sections : sections.filter { $0.id == selection }
+    /// The untitled first group never closes.
+    func visibleSections(closed: Set<String>, selection: ID) -> [DetailSection<ID>] {
+        title.isEmpty || !closed.contains(title) ? sections : sections.filter { $0.id == selection }
     }
 }
 
@@ -36,8 +36,8 @@ struct DetailSectionSidebar<ID: Hashable>: View {
     let groups: [DetailSectionGroup<ID>]
     @Binding var selection: ID
     var compact = false
-    /// Titles of the open groups, one per line; shared by every Detail Page.
-    @AppStorage("detail.openGroups") private var openGroups = ""
+    /// Titles of the closed groups, one per line; shared by every Detail Page.
+    @AppStorage("detail.closedGroups") private var closedGroups = ""
 
     var body: some View {
         ScrollView {
@@ -48,7 +48,7 @@ struct DetailSectionSidebar<ID: Hashable>: View {
                     } else if !group.title.isEmpty {
                         header(group, isFirst: index == 0)
                     }
-                    ForEach(compact ? group.sections : group.visibleSections(open: open, selection: selection)) { row($0) }
+                    ForEach(compact ? group.sections : group.visibleSections(closed: closed, selection: selection)) { row($0) }
                 }
             }
             .padding(SidebarStyle.padding)
@@ -57,12 +57,12 @@ struct DetailSectionSidebar<ID: Hashable>: View {
         .accessibilityLabel("Sections")
     }
 
-    private var open: Set<String> { Set(openGroups.split(separator: "\n").map(String.init)) }
+    private var closed: Set<String> { Set(closedGroups.split(separator: "\n").map(String.init)) }
 
     private func header(_ group: DetailSectionGroup<ID>, isFirst: Bool) -> some View {
-        let isOpen = open.contains(group.title)
+        let isOpen = !closed.contains(group.title)
         return Button {
-            openGroups = (isOpen ? open.subtracting([group.title]) : open.union([group.title])).sorted().joined(separator: "\n")
+            closedGroups = (isOpen ? closed.union([group.title]) : closed.subtracting([group.title])).sorted().joined(separator: "\n")
         } label: {
             HStack(alignment: .lastTextBaseline, spacing: 4) {
                 SidebarHeader(title: group.title, isFirst: isFirst)
@@ -111,14 +111,19 @@ struct DetailSectionLayout<ID: Hashable, Header: View, Content: View>: View {
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
     @State private var width: CGFloat = 1_000
+    @Environment(\.sessionTimelineExpanded) private var timelineExpanded
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
-            HStack(alignment: .top, spacing: 0) {
-                DetailSectionSidebar(groups: groups, selection: $selection, compact: width < Self.compactBelow)
+            if !timelineExpanded.wrappedValue {
+                header
                 Divider()
+            }
+            HStack(alignment: .top, spacing: 0) {
+                if !timelineExpanded.wrappedValue {
+                    DetailSectionSidebar(groups: groups, selection: $selection, compact: width < Self.compactBelow)
+                    Divider()
+                }
                 page
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

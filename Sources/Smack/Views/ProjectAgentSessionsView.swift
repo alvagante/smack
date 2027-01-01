@@ -17,6 +17,7 @@ struct ProjectAgentSessionsView: View {
     let maxAge: TimeInterval
     var initialSession: String? = nil
     @State private var selection: Selection?
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     private var transcriptsOn: Bool { store.settingsStore.settings.devTools.readSessionTranscripts }
     private var savedItems: [PastTranscript] { transcriptsOn ? saved.results[root]?.items ?? [] : [] }
@@ -26,25 +27,27 @@ struct ProjectAgentSessionsView: View {
         let savedItems = savedItems
         let current = resolved(list: list, saved: savedItems)
         HStack(spacing: 0) {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
-                    header("Active", count: list.live.count + list.ended.count)
-                    if list.live.isEmpty && list.ended.isEmpty {
-                        note("No AI Agent is running in this repository.")
-                    }
-                    ForEach(list.live) { entry in
-                        card(entry.session, selected: current).padding(.leading, CGFloat(entry.depth) * 14)
-                    }
-                    if !list.ended.isEmpty {
-                        Text("Recently ended").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            .padding(.horizontal, SidebarStyle.rowInset).padding(.top, 4)
-                        ForEach(list.ended) { card($0, selected: current) }
-                    }
-                    savedSection(savedItems, selected: current)
-                }.padding(SidebarStyle.padding)
+            if !expanded.wrappedValue {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
+                        header("Active", count: list.live.count + list.ended.count)
+                        if list.live.isEmpty && list.ended.isEmpty {
+                            note("No AI Agent is running in this repository.")
+                        }
+                        ForEach(list.live) { entry in
+                            card(entry.session, selected: current).padding(.leading, CGFloat(entry.depth) * 14)
+                        }
+                        if !list.ended.isEmpty {
+                            Text("Recently ended").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                .padding(.horizontal, SidebarStyle.rowInset).padding(.top, 4)
+                            ForEach(list.ended) { card($0, selected: current) }
+                        }
+                        savedSection(savedItems, selected: current)
+                    }.padding(SidebarStyle.padding)
+                }
+                .frame(width: 300)
+                Divider()
             }
-            .frame(width: 300)
-            Divider()
             detail(current, list: list, saved: savedItems)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

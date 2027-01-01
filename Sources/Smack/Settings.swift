@@ -335,8 +335,6 @@ struct PanelSettings: Codable, Equatable, Sendable {
     var summaryLayout = SummaryLayoutSettings()
     /// Titles of the sidebar groups shown collapsed; they still list the current Page.
     var collapsedSidebarGroups = ["Work", "Environment"]
-    /// Titles of the Pages whose Details are shown; every other Page opens concise.
-    var pagesShowingDetails: [String] = []
     /// Last used Panel or Standard Window frame, restored on the next open.
     var savedWindowFrame: SavedWindowFrame? = nil
 
@@ -370,7 +368,6 @@ struct PanelSettings: Codable, Equatable, Sendable {
         showBackgroundProcesses = c.value(.showBackgroundProcesses, or: d.showBackgroundProcesses)
         launchAtLogin = c.value(.launchAtLogin, or: d.launchAtLogin)
         summaryLayout = c.value(.summaryLayout, or: d.summaryLayout)
-        pagesShowingDetails = c.value(.pagesShowingDetails, or: d.pagesShowingDetails)
         collapsedSidebarGroups = c.value(.collapsedSidebarGroups, or: d.collapsedSidebarGroups)
         savedWindowFrame = c.value(.savedWindowFrame, or: d.savedWindowFrame)
     }

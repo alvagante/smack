@@ -12,6 +12,7 @@ struct SessionTimelineView: View {
     let transcripts: Bool
     let interval: TimeInterval
     var onIndex: (TranscriptIndex) -> Void
+    @Environment(\.sessionTimelineExpanded) private var expanded
     @State private var animation: ViewportAnimation?
 
     init(source: TranscriptSource? = nil, session: AgentSession?, points: [AgentSessionPoint] = [], transcripts: Bool,
@@ -46,7 +47,7 @@ struct SessionTimelineView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TimelineSessionSummary(model: model, session: session)
+            if !expanded.wrappedValue { TimelineSessionSummary(model: model, session: session) }
             TimelineToolbar(model: model, animation: $animation, detailsUnder: detailsUnder, toggleDetails: toggleDetails)
             if model.events.isEmpty {
                 placeholder.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -59,14 +60,14 @@ struct SessionTimelineView: View {
                 }
                 .padding(10)
                 .monitorSurface()
-                .help("Scroll or pinch to zoom; drag to pan; drag on the time ruler or ⇧-drag to zoom into a range; click a cluster to drill in; double-click to fit; ←/→ step through events; F fits, L follows live, Esc clears.")
+                .help("Scroll or pinch to zoom; drag to pan; drag on the time ruler or ⇧-drag to zoom into a range; click a cluster to drill in; double-click to fit; ←/→ step through events; F fits, L follows live, E fills the window, Esc clears.")
                 TimelineResizablePanes(vertical: detailsUnder) {
                     pane
                 } detail: {
                     TimelineInspector(model: model, animation: $animation, belowTimeline: detailsUnder)
                 }
                 TimelineLaneChips(model: model)
-                TimelineStats(model: model)
+                if !expanded.wrappedValue { TimelineStats(model: model) }
             }
         }
         .task(id: RefreshKey(visible: visibility.visible, transcripts: transcripts, interval: interval, live: live,
@@ -80,6 +81,7 @@ struct SessionTimelineView: View {
                 try? await Task.sleep(for: .seconds(interval))
             } while !Task.isCancelled
         }
+        .onDisappear { expanded.wrappedValue = false }
         .onChange(of: model.version) { onIndex(model.index) }
         .onChange(of: ProcessSignature(session), initial: true) {
             model.setProcessEvents(session?.timelineEvents() ?? [])
@@ -303,6 +305,7 @@ private struct TimelineToolbar: View {
                 .onSubmit { model.nextMatch() }
             ToolbarIconButton(title: detailsUnder ? "Event details beside the timeline" : "Event details under the timeline",
                               systemImage: detailsUnder ? "rectangle.split.2x1" : "rectangle.split.1x2") { toggleDetails() }
+            SessionTimelineExpandButton()
         }
     }
 
@@ -458,6 +461,7 @@ private struct TimelineStage: View {
     @State private var monitor: Any?
     @State private var size = CGSize(width: 1, height: 1)
     @FocusState private var focused: Bool
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     static let gutter: CGFloat = 108
     static let ruler: CGFloat = 24
@@ -500,13 +504,14 @@ private struct TimelineStage: View {
         .focusable()
         .focusEffectDisabled()
         .focused($focused)
-        .onKeyPress(keys: [.leftArrow, .rightArrow, .escape, "f", "0", "l", "=", "+", "-"]) { press in
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .escape, "f", "0", "l", "e", "=", "+", "-"]) { press in
             switch press.key {
             case .leftArrow: model.step(-1)
             case .rightArrow: model.step(1)
             case .escape: model.select(nil)
             case "f", "0": animate(model, $animation, to: model.fitTarget())
             case "l": model.jumpToLive()
+            case "e": expanded.wrappedValue.toggle()
             case "=", "+": animate(model, $animation, to: model.target(zoom: 2))
             case "-": animate(model, $animation, to: model.target(zoom: 0.5))
             default: return .ignored

@@ -159,9 +159,9 @@ private func render<V: View>(_ content: V, name: String, width: Double) async th
 @Test func closedDetailGroupsKeepTheSelectedSection() {
     func section(_ id: Int) -> DetailSection<Int> { DetailSection(id: id, title: "\(id)", systemImage: "circle", color: .gray) }
     let group = DetailSectionGroup(title: DetailGroup.diagnose, sections: [1, 2, 3].map(section))
-    #expect(group.visibleSections(open: [], selection: 9).isEmpty)
-    #expect(group.visibleSections(open: [], selection: 2).map(\.id) == [2])
-    #expect(group.visibleSections(open: [DetailGroup.diagnose], selection: 9).count == 3)
-    #expect(DetailSectionGroup(title: "", sections: [section(1)]).visibleSections(open: [], selection: 9).count == 1)
+    #expect(group.visibleSections(closed: [], selection: 9).count == 3, "groups start open")
+    #expect(group.visibleSections(closed: [DetailGroup.diagnose], selection: 9).isEmpty)
+    #expect(group.visibleSections(closed: [DetailGroup.diagnose], selection: 2).map(\.id) == [2])
+    #expect(DetailSectionGroup(title: "", sections: [section(1)]).visibleSections(closed: [""], selection: 9).count == 1)
     #expect(ProcessInspectionTab.allCases.filter(\.isDiagnostic) == [.logs, .fileActivity])
 }

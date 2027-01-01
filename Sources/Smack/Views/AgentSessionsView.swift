@@ -10,6 +10,7 @@ struct AgentSessionsView: View {
     let scope: [AgentSession]?
     @State private var selectedID: String?
     @State private var summaries: [String: SessionMetricSummary] = [:]
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     init(live: AgentSessionsModel, store: MonitorStore,
          selectedID: String? = nil, scope: [AgentSession]? = nil) {
@@ -39,7 +40,7 @@ struct AgentSessionsView: View {
         let highlighted = selected?.id
         if selected != nil {
             HStack(spacing: 0) {
-                if showsList {
+                if showsList && !expanded.wrappedValue {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
                             if !list.live.isEmpty {
@@ -172,6 +173,7 @@ struct AgentSessionDetail: View {
     @State private var commandLine: String?
     @State private var commandLimit = Self.commandPage
     @AppStorage(AgentSessionTab.storageKey) private var tab = AgentSessionTab.details
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     private static let commandPage = 25
     private var networkOn: Bool { store.settingsStore.settings.sampling.processNetworkRateEnabled }
@@ -180,7 +182,7 @@ struct AgentSessionDetail: View {
         Group {
             if tab == .timeline {
                 VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
-                    header
+                    if !expanded.wrappedValue { header }
                     SessionTimelineView(session: session, points: points,
                                         transcripts: store.settingsStore.settings.devTools.readsTranscripts(of: session.agentID),
                                         interval: store.settingsStore.settings.sampling.liveRefreshSeconds,

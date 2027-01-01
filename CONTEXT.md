@@ -94,10 +94,6 @@ _Avoid_: Screen, tab, route
 A Page about one Application or one Process, organized in tabs.
 _Avoid_: Inspector, info view
 
-**Details**:
-The part of a Page that stays out of sight until the Details button or ⌘I shows it. Pages open concise, with their most important information, and each remembers whether its Details are shown.
-_Avoid_: Advanced, expanded mode, Detail Page (a Page about one Application or Process)
-
 **Page Category**:
 One group of Pages (Performance, Health, Activity, Work, Environment, Smack), shared by the collapsible sidebar groups and the Summary tiles. Each owns a hue range and each of its Pages a shade of it, used for that Page's icon everywhere.
 _Avoid_: Section, group
@@ -385,7 +381,7 @@ An AI Agent's recorded session, browsed from its original Transcript files by ag
 _Avoid_: Archive (Smack does not copy transcripts), History (reserved for collected metrics and Activity Events).
 
 **Session Timeline**:
-One Agent Session's Transcript and observed processes in time order on lanes (prompts, answers, thinking, commands, MCP, files, web, tools, subagents, context, processes), live while the session runs and replayed from History afterwards.
+One Agent Session's Transcript and observed processes in time order on lanes (prompts, answers, thinking, commands, MCP, files, web, tools, subagents, context, processes), live while the session runs and replayed from History afterwards. Expanded, it fills the window below the title bar and beside the sidebar until it is collapsed or left.
 _Avoid_: Timeline alone (the Activity Timeline), trace, log
 
 **Event Details**:

@@ -32,7 +32,6 @@ struct DetailPageHeader<Title: View, Actions: View, Overview: View>: View {
     private var actionsView: some View {
         HStack(spacing: 8) {
             actions
-            PageDetailsButton()
             PageSettingsButton()
         }
         .fixedSize()

@@ -57,25 +57,6 @@ import Testing
         }
     }
 
-    @Test func eachPageRemembersItsOwnDetails() throws {
-        var settings = CollectionSettings()
-        #expect(!settings.panel.showsDetails(.resource(.cpu)), "Pages open concise")
-        #expect(settings.panel.showsDetails(.docker), "a Page without Details shows everything")
-        settings.panel.toggleDetails(.resource(.cpu))
-        settings.panel.toggleDetails(.docker)
-        #expect(settings.panel.pagesShowingDetails == ["CPU"])
-        let decoded = try JSONDecoder().decode(CollectionSettings.self, from: JSONEncoder().encode(settings))
-        #expect(decoded.panel.showsDetails(.resource(.cpu)) && !decoded.panel.showsDetails(.summary))
-        settings.panel.toggleDetails(.resource(.cpu))
-        #expect(settings.panel.pagesShowingDetails.isEmpty)
-    }
-
-    @Test func everySummaryTileOpensItsOwnPage() {
-        let routes = SummaryTileID.allCases.map(\.route)
-        #expect(Set(routes).count == routes.count)
-        #expect(routes.allSatisfy { $0.category != nil })
-    }
-
     @Test func openingAnAppPaneGoesToSettings() throws {
         try withStore { store in
             store.openSettings(.alerts)

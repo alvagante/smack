@@ -294,11 +294,6 @@ struct TimelineView: View {
     @ObservedObject var model: TimelineViewModel
     @ObservedObject private var activity: ActivityFeedModel
     @ObservedObject private var settingsStore: SettingsStore
-    @Environment(\.pageDetails) private var pageDetails
-    /// Sources and dates stay on screen while they narrow or extend what the concise Page lists.
-    private var showsDetails: Bool {
-        pageDetails?.isShown ?? true || model.includeLogs || model.includeReports || model.sourceFilter != "All" || model.customWindow != nil
-    }
     @AppStorage("timeline.graphLayout") private var graphLayout = false
     @AppStorage("timeline.fileBookmarks") private var fileBookmarks = ""
     @State private var scanRevision = 0
@@ -415,52 +410,48 @@ struct TimelineView: View {
                 TextField("Search subject, process or details", text: $model.query).textFieldStyle(.roundedBorder)
                 if model.loading { ProgressView().controlSize(.small) }
             }
-            if showsDetails {
+            HStack {
+                DatePicker("From", selection: $model.customStart).labelsHidden()
+                Text("to").foregroundStyle(.secondary)
+                DatePicker("To", selection: $model.customEnd).labelsHidden()
+                Button("Show Range") { model.applyCustomWindow() }.disabled(model.customStart >= model.customEnd)
+                Button { shiftWindow(-1) } label: { Image(systemName: "chevron.left") }.help("Previous interval")
+                Button { shiftWindow(1) } label: { Image(systemName: "chevron.right") }.help("Next interval")
+            }.controlSize(.small)
+            HStack {
+                Toggle("Unified logs", isOn: $model.includeLogs)
+                Toggle("Reports", isOn: $model.includeReports)
+                Button { model.sourceRevision += 1 } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Reload the selected sources")
+            }.controlSize(.small)
+            DisclosureGroup(isExpanded: $showCoverage) {
+                sourceCoverage
+            } label: {
                 HStack {
-                    DatePicker("From", selection: $model.customStart).labelsHidden()
-                    Text("to").foregroundStyle(.secondary)
-                    DatePicker("To", selection: $model.customEnd).labelsHidden()
-                    Button("Show Range") { model.applyCustomWindow() }.disabled(model.customStart >= model.customEnd)
-                    Button { shiftWindow(-1) } label: { Image(systemName: "chevron.left") }.help("Previous interval")
-                    Button { shiftWindow(1) } label: { Image(systemName: "chevron.right") }.help("Next interval")
-                }.controlSize(.small)
-                HStack {
-                    Toggle("Unified logs", isOn: $model.includeLogs)
-                    Toggle("Reports", isOn: $model.includeReports)
-                    Button { model.sourceRevision += 1 } label: { Image(systemName: "arrow.clockwise") }
-                        .help("Reload the selected sources")
-                }.controlSize(.small)
-                DisclosureGroup(isExpanded: $showCoverage) {
-                    sourceCoverage
-                } label: {
-                    HStack {
-                        Text("Log sources").font(.subheadline.weight(.semibold))
-                        if model.scanningFiles { ProgressView().controlSize(.small) }
-                        Spacer()
-                        Button("Add log") { showFilePicker = true }
-                        Button("Rescan") { scanRevision += 1 }
-                    }
+                    Text("Log sources").font(.subheadline.weight(.semibold))
+                    if model.scanningFiles { ProgressView().controlSize(.small) }
+                    Spacer()
+                    Button("Add log") { showFilePicker = true }
+                    Button("Rescan") { scanRevision += 1 }
                 }
             }
             if let fileSelectionError {
                 Text(fileSelectionError).font(.caption).foregroundStyle(.orange)
             }
-            if showsDetails {
-                if model.includeLogs {
-                    HStack {
-                        Toggle("Use Privileged Helper", isOn: $model.useHelper)
-                        if let controller = store.privilegedSampling {
-                            Button("Install or update helper") { Task { await controller.install(); model.sourceRevision += 1 } }
-                            Text(controller.statusDescription).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }.controlSize(.small)
-                    Text("System log access and retention vary. Narrow the range if results are incomplete.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Picker("Source", selection: $model.sourceFilter) {
-                    ForEach(["All", "Smack", "Unified log", "Report", "File logs"], id: \.self) { Text($0).tag($0) }
-                }.pickerStyle(.segmented).fixedSize()
+            if model.includeLogs {
+                HStack {
+                    Toggle("Use Privileged Helper", isOn: $model.useHelper)
+                    if let controller = store.privilegedSampling {
+                        Button("Install or update helper") { Task { await controller.install(); model.sourceRevision += 1 } }
+                        Text(controller.statusDescription).font(.caption).foregroundStyle(.secondary)
+                    }
+                }.controlSize(.small)
+                Text("System log access and retention vary. Narrow the range if results are incomplete.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
+            Picker("Source", selection: $model.sourceFilter) {
+                ForEach(["All", "Smack", "Unified log", "Report", "File logs"], id: \.self) { Text($0).tag($0) }
+            }.pickerStyle(.segmented).fixedSize()
             if let message = model.sourceMessage {
                 Text(message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
             }

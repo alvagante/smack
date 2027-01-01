@@ -4,7 +4,6 @@ struct SummaryView: View {
     @ObservedObject var store: MonitorStore
     @ObservedObject private var settingsStore: SettingsStore
     @ObservedObject private var devServers: DevServersModel
-    @Environment(\.pageDetails) private var pageDetails
     @State private var arranging = false
     @State private var drag: SummaryTileDrag?
     @State private var gridWidth: CGFloat = 0
@@ -41,9 +40,7 @@ struct SummaryView: View {
     /// One grid of every visible Summary Tile, ordered and sized from the saved Summary Layout.
     @ViewBuilder private var tiles: some View {
         let visible = visibleTiles
-        let all = drag?.order ?? SummaryLayoutSettings.resolve(order: layout.order, visible: visible)
-        // Arranging needs every tile; a concise Summary starts no discovery for the Pages it only links to.
-        let ordered = showsDetails || arranging ? all : Array(all.prefix(Self.conciseTileCount))
+        let ordered = drag?.order ?? SummaryLayoutSettings.resolve(order: layout.order, visible: visible)
         let frames = tileFrames(ordered)
         TileGridLayout {
             ForEach(ordered) { id in
@@ -58,34 +55,7 @@ struct SummaryView: View {
         .environment(\.summaryArranging, arranging)
         .onChange(of: arranging) { _, _ in drag = nil }
         .onDisappear { drag = nil }
-        if ordered.count < all.count { otherPages(all.dropFirst(ordered.count).map(\.route)) }
     }
-
-    /// The Pages a concise Summary shows as links instead of tiles.
-    private func otherPages(_ routes: [AppRoute]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("All other pages").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12, alignment: .leading)], alignment: .leading, spacing: 8) {
-                ForEach(routes, id: \.self) { route in
-                    Button { open(route) } label: {
-                        HStack(spacing: 8) {
-                            ResourceIcon(systemImage: route.systemImage, color: route.tint, size: 22)
-                            Text(route.title).lineLimit(1)
-                            Spacer(minLength: 0)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Open \(route.title)")
-                }
-            }
-        }
-        .padding(14)
-        .monitorSurface()
-    }
-
-    static let conciseTileCount = 6
-    private var showsDetails: Bool { pageDetails?.isShown ?? true }
 
     private var visibleTiles: [SummaryTileID] {
         let settings = settingsStore.settings
@@ -527,7 +497,6 @@ private struct SummaryHero: View {
                 .help(arranging
                       ? "Finish arranging Summary Tiles"
                       : "Reorder and resize Summary Tiles; the layout is saved for next time")
-            PageDetailsButton()
             PageSettingsButton()
         }
     }

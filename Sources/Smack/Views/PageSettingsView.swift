@@ -4,42 +4,11 @@ private struct PageSettingsKey: EnvironmentKey {
     static let defaultValue: PageSettingsState? = nil
 }
 
-private struct PageDetailsKey: EnvironmentKey {
-    static let defaultValue: PageDetails? = nil
-}
-
-/// The Details state of a Page that has some, and how to change it.
-struct PageDetails {
-    let isShown: Bool
-    let toggle: @MainActor @Sendable () -> Void
-}
-
 extension EnvironmentValues {
-    /// Nil on Pages that always show everything.
-    var pageDetails: PageDetails? {
-        get { self[PageDetailsKey.self] }
-        set { self[PageDetailsKey.self] = newValue }
-    }
-
     /// Set by the Panel for the current Page, so the shared page header can offer its Settings button.
     var pageSettings: PageSettingsState? {
         get { self[PageSettingsKey.self] }
         set { self[PageSettingsKey.self] = newValue }
-    }
-}
-
-/// Shows or hides the rest of a concise Page; each Page remembers its own choice.
-struct PageDetailsButton: View {
-    @Environment(\.pageDetails) private var details
-
-    var body: some View {
-        if let details {
-            Button(details.isShown ? "Hide Details" : "Details", systemImage: details.isShown ? "chevron.up" : "chevron.down") { details.toggle() }
-                .controlSize(.large)
-                .fixedSize()
-                .keyboardShortcut("i", modifiers: .command)
-                .help((details.isShown ? "Show only the most important information" : "Show everything this page has") + " (⌘I)")
-        }
     }
 }
 
