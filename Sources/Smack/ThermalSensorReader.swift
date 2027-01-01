@@ -83,3 +83,21 @@ final class ThermalSensorReader {
         return hottest.map { TemperatureSensor(name: $0.key, celsius: $0.value) }.sorted { $0.name < $1.name }
     }
 }
+
+/// Sensors whose names differ only by a number, such as `PMU tdie1` and `PMU tdie2`.
+struct TemperatureSensorGroup: Identifiable, Equatable {
+    var name: String
+    /// Hottest first.
+    var sensors: [TemperatureSensor]
+    var id: String { name }
+    var hottest: Double { sensors.first?.celsius ?? 0 }
+
+    /// Hottest group first.
+    static func groups(_ sensors: [TemperatureSensor]) -> [TemperatureSensorGroup] {
+        Dictionary(grouping: sensors) { sensor in
+            sensor.name.filter { !$0.isNumber }.trimmingCharacters(in: .whitespaces)
+        }
+        .map { TemperatureSensorGroup(name: $0.key, sensors: $0.value.sorted { ($1.celsius, $0.name) < ($0.celsius, $1.name) }) }
+        .sorted { ($1.hottest, $0.name) < ($0.hottest, $1.name) }
+    }
+}

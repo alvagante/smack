@@ -4,6 +4,7 @@ import SwiftUI
 /// Sensors and fans are read only while this page is visible.
 struct ThermalView: View {
     @ObservedObject var store: MonitorStore
+    @State private var openGroups: Set<String> = []
 
     /// Fixed scale so bars do not jump as the hottest reading changes.
     static let temperatureDomain = 20.0...110.0
@@ -56,7 +57,13 @@ struct ThermalView: View {
             Text("Reading sensors…").foregroundStyle(.secondary)
         } else if let sensors, !sensors.isEmpty {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 6) {
-                ForEach(sensors) { sensor in sensorRow(sensor) }
+                ForEach(TemperatureSensorGroup.groups(sensors)) { group in
+                    if group.sensors.count == 1 {
+                        sensorRow(group.sensors[0])
+                    } else {
+                        sensorGroup(group)
+                    }
+                }
             }
             HStack(spacing: 14) {
                 legend("Below 60 °C", .green)
@@ -71,6 +78,18 @@ struct ThermalView: View {
         } else {
             Text("No temperature sensors are available on this Mac.")
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// The hottest reading of sensors that differ only by number; click it for all of them.
+    private func sensorGroup(_ group: TemperatureSensorGroup) -> some View {
+        DisclosureGroup(isExpanded: Binding(get: { openGroups.contains(group.id) }, set: { open in
+            if open { openGroups.insert(group.id) } else { openGroups.remove(group.id) }
+        })) {
+            VStack(spacing: 6) { ForEach(group.sensors) { sensorRow($0) } }.padding(.top, 6)
+        } label: {
+            sensorRow(TemperatureSensor(name: "\(group.name) (\(group.sensors.count))", celsius: group.hottest))
+                .help("Hottest of \(group.sensors.count) sensors")
         }
     }
 

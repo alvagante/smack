@@ -562,3 +562,10 @@ func persistenceLiveEnrichmentStormWithPackagedChild() async throws {
     try Data("changed".utf8).write(to: file)
     #expect(await scanner.scan(metadata: history, enrich: false).1.contains { $0.subject == file.path })
 }
+
+@Test func uncheckedPostureAdviceIsGivenOnce() {
+    let shared = [PostureCheck.unknown("sip", "No access"), .unknown("guest", "Not set")]
+    let other = PostureCheck(id: "mdm", status: .unknown, summary: "Unavailable", evidence: "", remediation: nil)
+    let groups = PostureAdviceGroup.groups([shared[0], other, shared[1]])
+    #expect(groups.map { $0.checks.map(\.id) } == [["sip", "guest"], ["mdm"]])
+}

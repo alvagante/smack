@@ -110,13 +110,18 @@ struct SecurityView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let snapshot = store.posture {
                         ForEach([PostureArea.system, .network, .privacy], id: \.self) { area in
-                            let checks = snapshot.checks.filter { $0.area == area }.sorted { $0.status.severityRank < $1.status.severityRank }
+                            let checks = snapshot.checks.filter { $0.area == area && $0.status != .unknown }.sorted { $0.status.severityRank < $1.status.severityRank }
                             if !checks.isEmpty {
                                 Label(area.title, systemImage: area.systemImage).font(.headline)
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 360), spacing: 12, alignment: .top)], alignment: .leading, spacing: 12) {
                                     ForEach(checks) { PostureCheckCard(check: $0) }
                                 }
                             }
+                        }
+                        let unknown = snapshot.checks.filter { $0.status == .unknown }
+                        if !unknown.isEmpty {
+                            Label("Could not be checked", systemImage: PostureStatus.unknown.systemImage).font(.headline)
+                            UnknownChecksCard(groups: PostureAdviceGroup.groups(unknown))
                         }
                     } else {
                         ContentUnavailableView(
@@ -144,6 +149,61 @@ struct SecurityView: View {
             ResourceStat(title: "Unknown", systemImage: PostureStatus.unknown.systemImage, value: count(.unknown),
                          help: "Settings that could not be verified, for example without Full Disk Access.", color: .gray),
         ]
+    }
+}
+
+/// Checks that share the same advice, so it is given once.
+struct PostureAdviceGroup: Equatable {
+    var checks: [PostureCheck]
+    var remediation: String? { checks.first?.remediation }
+    var settingsURL: URL? { checks.first?.settingsURL }
+
+    /// In order of first appearance.
+    static func groups(_ checks: [PostureCheck]) -> [PostureAdviceGroup] {
+        checks.reduce(into: []) { groups, check in
+            if let index = groups.firstIndex(where: { $0.remediation == check.remediation && $0.settingsURL == check.settingsURL }) {
+                groups[index].checks.append(check)
+            } else {
+                groups.append(PostureAdviceGroup(checks: [check]))
+            }
+        }
+    }
+}
+
+private struct UnknownChecksCard: View {
+    let groups: [PostureAdviceGroup]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(groups.indices, id: \.self) { index in
+                let group = groups[index]
+                if index > 0 { Divider() }
+                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
+                    ForEach(group.checks) { check in
+                        GridRow {
+                            Text(check.title).font(.callout.weight(.medium))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text([check.summary, check.reason].compactMap { $0 }.joined(separator: ": "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                if !check.evidence.isEmpty, check.evidence != check.summary {
+                                    DisclosureGroup("Evidence") {
+                                        Text(check.evidence).font(.caption.monospaced()).textSelection(.enabled)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }.font(.caption)
+                                }
+                            }
+                        }
+                    }
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    if let remediation = group.remediation { Text(remediation).foregroundStyle(.secondary) }
+                    if let url = group.settingsURL { Link("Open security settings", destination: url) }
+                }.font(.caption)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 

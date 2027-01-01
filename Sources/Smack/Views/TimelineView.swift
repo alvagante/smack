@@ -103,6 +103,9 @@ final class TimelineViewModel: ObservableObject {
         customWindow = DateInterval(start: customStart, end: customEnd)
     }
 
+    /// Sources read besides Smack's own events.
+    var addedSourceCount: Int { (includeLogs ? 1 : 0) + (includeReports ? 1 : 0) + checkedFiles.count }
+
     var requestID: String {
         if let customWindow { return "custom-\(customWindow.start.timeIntervalSince1970)-\(customWindow.end.timeIntervalSince1970)" }
         return range.rawValue
@@ -304,7 +307,8 @@ struct TimelineView: View {
     @AppStorage("timeline.fileBookmarks") private var fileBookmarks = ""
     @State private var scanRevision = 0
     @State private var showFilePicker = false
-    @State private var showCoverage = false
+    @State private var showSources = false
+    @State private var showDates = false
     @State private var fileSelectionError: String?
 
     init(store: MonitorStore) {
@@ -410,60 +414,20 @@ struct TimelineView: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .opacity(model.customWindow == nil ? 1 : 0.5)
-                if model.customWindow != nil {
-                    Text(model.windowPhrase.capitalized).font(.caption).foregroundStyle(.secondary)
-                }
-                TextField("Search subject, process or details", text: $model.query).textFieldStyle(.roundedBorder)
-                if model.loading { ProgressView().controlSize(.small) }
-            }
-            HStack {
-                DatePicker("From", selection: $model.customStart).labelsHidden()
-                Text("to").foregroundStyle(.secondary)
-                DatePicker("To", selection: $model.customEnd).labelsHidden()
-                Button("Show Range") { model.applyCustomWindow() }.disabled(model.customStart >= model.customEnd)
-                Button { shiftWindow(-1) } label: { Image(systemName: "chevron.left") }.help("Previous interval")
-                Button { shiftWindow(1) } label: { Image(systemName: "chevron.right") }.help("Next interval")
-            }.controlSize(.small)
-            HStack {
-                Toggle("Unified logs", isOn: $model.includeLogs)
-                Toggle("Reports", isOn: $model.includeReports)
-                Button { model.sourceRevision += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .help("Reload the selected sources")
-            }.controlSize(.small)
-            DisclosureGroup(isExpanded: $showCoverage) {
-                sourceCoverage
-            } label: {
-                HStack {
-                    Text("Log sources").font(.subheadline.weight(.semibold))
-                    if model.scanningFiles { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Button("Add log") { showFilePicker = true }
-                    Button("Rescan") { scanRevision += 1 }
-                }
-            }
-            if let fileSelectionError {
-                Text(fileSelectionError).font(.caption).foregroundStyle(.orange)
-            }
-            if model.includeLogs {
-                HStack {
-                    Toggle("Use Privileged Helper", isOn: $model.useHelper)
-                    if let controller = store.privilegedSampling {
-                        Button("Install or update helper") { Task { await controller.install(); model.sourceRevision += 1 } }
-                        Text(controller.statusDescription).font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 2) {
+                    Button { shiftWindow(-1) } label: { Image(systemName: "chevron.left") }.help("Previous interval")
+                    Button { showDates.toggle() } label: {
+                        if model.customWindow == nil { Image(systemName: "calendar") } else { Text(model.windowPhrase).lineLimit(1) }
                     }
-                }.controlSize(.small)
-                Text("System log access and retention vary. Narrow the range if results are incomplete.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Picker("Source", selection: $model.sourceFilter) {
-                ForEach(["All", "Smack", "Unified log", "Report", "File logs"], id: \.self) { Text($0).tag($0) }
-            }.pickerStyle(.segmented).fixedSize()
-            if let message = model.sourceMessage {
-                Text(message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
-            }
-            if model.range == .full && model.customWindow == nil {
-                Text("Full starts at the oldest loaded event from enabled sources; source limits can leave gaps.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .help("Choose dates")
+                    .accessibilityLabel("Choose dates")
+                    .popover(isPresented: $showDates, arrowEdge: .bottom) { datePickers }
+                    Button { shiftWindow(1) } label: { Image(systemName: "chevron.right") }.help("Next interval")
+                }
+                .fixedSize()
+                TextField("Search subject, process or details", text: $model.query).textFieldStyle(.roundedBorder)
+                    .frame(minWidth: 120)
+                if model.loading { ProgressView().controlSize(.small) }
             }
             HStack(spacing: 8) {
                 ForEach(ActivityEventKind.Group.allCases, id: \.self) { group in
@@ -479,16 +443,87 @@ struct TimelineView: View {
                     Label("Kinds", systemImage: "line.3.horizontal.decrease.circle")
                 }
                 .menuStyle(.borderlessButton).fixedSize()
-                Spacer()
                 if !model.selectedKinds.isEmpty {
                     Button("Clear filters") { model.selectedKinds = [] }.buttonStyle(.link).font(.caption)
                 }
-                Text("Smack records events only while it runs; gaps stay gaps.")
-                    .font(.caption2).foregroundStyle(.tertiary)
+                Spacer(minLength: 0)
+                Button { showSources.toggle() } label: {
+                    Label(model.addedSourceCount == 0 ? "Sources" : "Sources (+\(model.addedSourceCount))", systemImage: "tray.full")
+                }
+                .help("Add the unified log, reports and log files, and see what each source covers")
+                .popover(isPresented: $showSources, arrowEdge: .bottom) { sourceControls }
+                .fixedSize()
+                Picker("Source", selection: $model.sourceFilter) {
+                    ForEach(["All", "Smack", "Unified log", "Report", "File logs"], id: \.self) {
+                        Text($0 == "All" ? "All sources" : $0).tag($0)
+                    }
+                }
+                .labelsHidden().fixedSize()
+                .help("Show entries from one source")
+            }
+            if let fileSelectionError {
+                Text(fileSelectionError).font(.caption).foregroundStyle(.orange)
+            }
+            if let message = model.sourceMessage {
+                Text(message).font(.caption).foregroundStyle(.orange).textSelection(.enabled)
+            }
+            if model.range == .full && model.customWindow == nil {
+                Text("Full starts at the oldest loaded event from enabled sources; source limits can leave gaps.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
+    }
+
+    private var datePickers: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            DatePicker("From", selection: $model.customStart)
+            DatePicker("To", selection: $model.customEnd)
+            HStack {
+                Spacer()
+                Button("Show Range") { model.applyCustomWindow(); showDates = false }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(model.customStart >= model.customEnd)
+            }
+        }
+        .padding().fixedSize()
+    }
+
+    /// Everything about where entries come from: what to read besides Smack's own events, and what each source covers.
+    private var sourceControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Toggle("Unified logs", isOn: $model.includeLogs)
+                Toggle("Reports", isOn: $model.includeReports)
+                Spacer()
+                Button { model.sourceRevision += 1 } label: { Image(systemName: "arrow.clockwise") }
+                    .help("Reload the selected sources")
+            }
+            if model.includeLogs {
+                HStack {
+                    Toggle("Use Privileged Helper", isOn: $model.useHelper)
+                    if let controller = store.privilegedSampling {
+                        Button("Install or update helper") { Task { await controller.install(); model.sourceRevision += 1 } }
+                        Text(controller.statusDescription).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Text("System log access and retention vary. Narrow the range if results are incomplete.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            HStack {
+                Text("Log files").font(.subheadline.weight(.semibold))
+                if model.scanningFiles { ProgressView().controlSize(.small) }
+                Spacer()
+                Button("Add log") { showSources = false; showFilePicker = true }
+                Button("Rescan") { scanRevision += 1 }
+            }
+            sourceCoverage
+            Text("Smack records events only while it runs; gaps stay gaps.").font(.caption2).foregroundStyle(.secondary)
+        }
+        .controlSize(.small)
+        .padding().frame(width: 620)
     }
 
     private var sourceCoverage: some View {

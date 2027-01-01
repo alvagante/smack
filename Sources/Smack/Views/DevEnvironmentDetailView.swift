@@ -107,17 +107,7 @@ struct DevEnvironmentDetailView: View {
                                 description: Text("Add a project or installation folder to discover local virtualenvs and custom runtimes."))
                         } else {
                             Text("\(environments.count) matching installations").font(.headline)
-                            Picker("Installation", selection: Binding(
-                                get: { current?.id ?? "" }, set: { selected = $0 }
-                            )) {
-                                ForEach(environments) { item in
-                                    Text("\(item.language.rawValue) · \(item.executable)").tag(item.id)
-                                }
-                            }
-                            if let item = current {
-                                Text(item.source + (item.onPath ? " · On inherited PATH" : " · Outside inherited PATH"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                            installationList
                         }
                         if let item = current { details(item) }
                     }.padding(MonitorStyle.inset).frame(maxWidth: .infinity, alignment: .leading)
@@ -128,6 +118,32 @@ struct DevEnvironmentDetailView: View {
         .task { if model.snapshot == nil { await model.refresh() } }
         .task(id: "\(current?.id ?? ""):\(model.snapshot?.timestamp.timeIntervalSince1970 ?? 0)") { if let item = current { await model.inspect(item) } }
         .onChange(of: model.snapshot?.timestamp) { selected = nil }
+    }
+
+    /// Bounded, so the selected installation's details stay in view under it.
+    private var installationList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                ForEach(environments) { item in
+                    Button { selected = item.id } label: {
+                        HStack(spacing: 10) {
+                            Text(item.language.rawValue).fontWeight(.medium).frame(width: 90, alignment: .leading)
+                            Text(item.executable).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            Text(item.source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(item.onPath ? "PATH" : "").font(.caption2.weight(.semibold)).foregroundStyle(.teal)
+                                .frame(width: 34, alignment: .trailing)
+                                .help(item.onPath ? "On inherited PATH" : "Outside inherited PATH")
+                        }
+                    }
+                    .buttonStyle(DetailNavigationStyle(selected: item.id == current?.id))
+                    .help(item.executable)
+                }
+            }
+            .padding(4)
+        }
+        .frame(height: min(CGFloat(environments.count) * (SidebarStyle.rowHeight + 2) + 8, 280))
+        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var discoveryScope: some View {
