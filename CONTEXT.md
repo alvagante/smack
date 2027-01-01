@@ -94,6 +94,10 @@ _Avoid_: Screen, tab, route
 A Page about one Application or one Process, organized in tabs.
 _Avoid_: Inspector, info view
 
+**Details**:
+The part of a Page that stays out of sight until the Details button or ⌘I shows it. Pages open concise, with their most important information, and each remembers whether its Details are shown.
+_Avoid_: Advanced, expanded mode, Detail Page (a Page about one Application or Process)
+
 **Page Category**:
 One group of Pages (Performance, Health, Activity, Work, Environment, Smack), shared by the collapsible sidebar groups and the Summary tiles. Each owns a hue range and each of its Pages a shade of it, used for that Page's icon everywhere.
 _Avoid_: Section, group

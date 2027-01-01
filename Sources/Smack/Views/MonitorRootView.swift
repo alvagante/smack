@@ -117,11 +117,20 @@ struct MonitorRootView: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
             .environment(\.pageSettings, store.pageSettings)
+            .environment(\.pageDetails, pageDetails)
             .overlay {
                 if let pane = store.route.settingsPane {
                     PageSettingsPanel(store: store, pane: pane, state: store.pageSettings)
                 }
             }
+        }
+    }
+
+    private var pageDetails: PageDetails? {
+        let page = store.route
+        guard page.hasDetails else { return nil }
+        return PageDetails(isShown: settingsStore.settings.panel.showsDetails(page)) { [settingsStore] in
+            settingsStore.update { $0.panel.toggleDetails(page) }
         }
     }
 

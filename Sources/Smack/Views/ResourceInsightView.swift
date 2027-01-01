@@ -164,6 +164,10 @@ struct ResourceInsightView: View {
     }
 
     private var profile: InsightProfile { resource.profile }
+    @Environment(\.pageDetails) private var pageDetails
+    private var showsDetails: Bool { pageDetails?.isShown ?? true }
+    /// Taller while the chart is the only thing above the processes.
+    private var chartHeight: CGFloat { showsDetails ? 170 : 230 }
     private var showsMarkers: Bool { store.settingsStore.settings.activity.showEventsOnCharts }
     private var series: [InsightSeries] { resource.series(live: model.range == .live) }
     /// Network and GPU rows are always live: their per-process figures are never stored.
@@ -265,22 +269,24 @@ struct ResourceInsightView: View {
         let cpu = store.system?.cpu
         return VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
             chartToolbar
-            chart.frame(height: 170)
-            let cores = cpu?.coreUsage.count ?? ProcessInfo.processInfo.activeProcessorCount
-            if isNarrowPage {
-                HStack(alignment: .top, spacing: MonitorStyle.spacing) {
-                    CPUBreakdownCard(cpu: cpu)
-                    CPULoadCard(cpu: cpu, coreCount: cores).frame(width: 190)
+            chart.frame(height: chartHeight)
+            if showsDetails {
+                let cores = cpu?.coreUsage.count ?? ProcessInfo.processInfo.activeProcessorCount
+                if isNarrowPage {
+                    HStack(alignment: .top, spacing: MonitorStyle.spacing) {
+                        CPUBreakdownCard(cpu: cpu)
+                        CPULoadCard(cpu: cpu, coreCount: cores).frame(width: 190)
+                    }
+                    .frame(height: 118)
+                    CPUCoresCard(cpu: cpu, topology: .current).frame(height: 118)
+                } else {
+                    HStack(alignment: .top, spacing: MonitorStyle.spacing) {
+                        CPUBreakdownCard(cpu: cpu).frame(maxWidth: 300)
+                        CPUCoresCard(cpu: cpu, topology: .current)
+                        CPULoadCard(cpu: cpu, coreCount: cores).frame(width: 190)
+                    }
+                    .frame(height: 118)
                 }
-                .frame(height: 118)
-                CPUCoresCard(cpu: cpu, topology: .current).frame(height: 118)
-            } else {
-                HStack(alignment: .top, spacing: MonitorStyle.spacing) {
-                    CPUBreakdownCard(cpu: cpu).frame(maxWidth: 300)
-                    CPUCoresCard(cpu: cpu, topology: .current)
-                    CPULoadCard(cpu: cpu, coreCount: cores).frame(width: 190)
-                }
-                .frame(height: 118)
             }
         }
     }
@@ -291,20 +297,22 @@ struct ResourceInsightView: View {
         let memory = store.system?.memory
         return VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
             chartToolbar
-            chart.frame(height: 150)
+            chart.frame(height: chartHeight)
             Text("Both lines use a percentage of physical memory; swap readouts show bytes.")
                 .font(.caption).foregroundStyle(.secondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: MonitorStyle.spacing) {
-                    MemoryCompositionCard(memory: memory).frame(minWidth: 380)
-                    MemoryPressureCard(memory: memory, recent: store.recentMetrics.points).frame(minWidth: 220, maxWidth: 340)
+            if showsDetails {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: MonitorStyle.spacing) {
+                        MemoryCompositionCard(memory: memory).frame(minWidth: 380)
+                        MemoryPressureCard(memory: memory, recent: store.recentMetrics.points).frame(minWidth: 220, maxWidth: 340)
+                    }
+                    VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
+                        MemoryCompositionCard(memory: memory)
+                        MemoryPressureCard(memory: memory, recent: store.recentMetrics.points)
+                    }
                 }
-                VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
-                    MemoryCompositionCard(memory: memory)
-                    MemoryPressureCard(memory: memory, recent: store.recentMetrics.points)
-                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -312,8 +320,10 @@ struct ResourceInsightView: View {
         let system = store.system
         return VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
             chartToolbar
-            chart.frame(height: 170)
-            NetworkInterfacesCard(interfaces: system?.interfaces ?? [])
+            chart.frame(height: chartHeight)
+            if showsDetails {
+                NetworkInterfacesCard(interfaces: system?.interfaces ?? [])
+            }
         }
     }
 
@@ -321,12 +331,14 @@ struct ResourceInsightView: View {
         let system = store.system
         return VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
             chartToolbar
-            chart.frame(height: 170)
-            HStack(alignment: .top, spacing: MonitorStyle.spacing) {
-                DiskDevicesCard(disks: DiskReadings.devices(system?.disks ?? []))
-                VolumesCard(volumes: system?.volumes ?? []).frame(maxWidth: 340)
+            chart.frame(height: chartHeight)
+            if showsDetails {
+                HStack(alignment: .top, spacing: MonitorStyle.spacing) {
+                    DiskDevicesCard(disks: DiskReadings.devices(system?.disks ?? []))
+                    VolumesCard(volumes: system?.volumes ?? []).frame(maxWidth: 340)
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -334,12 +346,14 @@ struct ResourceInsightView: View {
         let system = store.system
         return VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
             chartToolbar
-            chart.frame(height: 170)
-            HStack(alignment: .top, spacing: MonitorStyle.spacing) {
-                GPUWorkCard(gpu: system?.gpu)
-                GPUMemoryCard(gpu: system?.gpu).frame(maxWidth: 340)
+            chart.frame(height: chartHeight)
+            if showsDetails {
+                HStack(alignment: .top, spacing: MonitorStyle.spacing) {
+                    GPUWorkCard(gpu: system?.gpu)
+                    GPUMemoryCard(gpu: system?.gpu).frame(maxWidth: 340)
+                }
+                .frame(height: 100)
             }
-            .frame(height: 100)
         }
     }
 
