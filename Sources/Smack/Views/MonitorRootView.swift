@@ -118,6 +118,7 @@ struct MonitorRootView: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
             .environment(\.pageSettings, store.pageSettings)
+            .environment(\.pageTabRoute, Binding(get: { store.route }, set: { store.selectTab($0) }))
             .environment(\.sessionTimelineExpanded, $sessionTimelineExpanded)
             .onChange(of: store.route) { sessionTimelineExpanded = false }
             .overlay {
@@ -183,7 +184,7 @@ private struct MonitorTitleBarControls: View {
                     .help("Previous page")
                     .accessibilityLabel("Previous page")
                 }
-                Text(store.route.title).font(.title3.bold()).lineLimit(1)
+                Text(store.route.pageTitle).font(.title3.bold()).lineLimit(1)
                 if let subject = store.routeSubject {
                     Image(systemName: "chevron.right").font(.callout.weight(.semibold)).foregroundStyle(.tertiary).padding(.horizontal, 6)
                     Text(subject).font(.title3.bold()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

@@ -11,10 +11,22 @@ import Testing
         #expect(routes.contains(.summary))
         #expect(routes.contains(.systemDetails))
         #expect(routes.contains(.settings))
-        #expect(routes.contains(.insights))
+        #expect(routes.contains(.history))
         #expect(routes.contains(.resource(.battery)))
-        for resource in ResourceKind.allCases { #expect(routes.contains(.resource(resource))) }
+        for resource in ResourceKind.allCases where resource != .storage { #expect(routes.contains(.resource(resource))) }
         for page in SummaryPage.allCases { #expect(routes.contains(page.route)) }
+    }
+
+    @Test func tabbedPagesAreListedOnceAndStaySelected() {
+        let routes = MonitorNavigation.sections(settings: CollectionSettings(), hasBattery: true).flatMap(\.routes)
+        #expect(!routes.contains(.resource(.storage)) && !routes.contains(.insights))
+        #expect(AppRoute.resource(.storage).sidebarEntry == .resource(.disk))
+        #expect(AppRoute.insights.sidebarEntry == .history)
+        #expect(AppRoute.resource(.storage).pageTitle == "Disk" && AppRoute.resource(.storage).tabTitle == "Space")
+        #expect(AppRoute.history.pageTitle == "History" && AppRoute.history.tabTitle == "Charts")
+        #expect(AppRoute.application("a").sidebarEntry == .applications)
+        #expect(AppRoute.resource(.cpu).tabGroup == nil)
+        #expect(AppRoute.resource(.storage).category?.title == "Health", "tabs keep their own color")
     }
 
     @Test func navigationHonorsHiddenPagesAndHardware() {

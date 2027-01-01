@@ -21,6 +21,15 @@ import Testing
         #expect(navigation.previousRoute == nil)
     }
 
+    @Test func switchingTabsIsNotAStepInPageHistory() {
+        var navigation = NavigationState()
+        navigation.navigate(to: .applications)
+        navigation.navigate(to: .resource(.disk))
+        navigation.selectTab(.resource(.storage))
+        #expect(navigation.route == .resource(.storage))
+        #expect(navigation.previousRoute == .applications)
+    }
+
     @Test func deepLinkFiltersReplaceOldValuesAndRouteChangesClearStaleBanners() {
         var navigation = NavigationState()
         var filters = ViewFilters()

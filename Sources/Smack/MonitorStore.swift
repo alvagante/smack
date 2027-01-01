@@ -171,6 +171,10 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         environment.apply(settings: settings)
     }
 
+    func selectTab(_ route: AppRoute) {
+        updateNavigation { $0.selectTab(route) }
+    }
+
     func goBack() {
         updateNavigation { $0.goBack() }
     }

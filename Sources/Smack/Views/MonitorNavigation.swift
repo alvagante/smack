@@ -13,7 +13,7 @@ struct MonitorNavigationSection: Identifiable {
 enum MonitorNavigation {
     static func sections(settings: CollectionSettings, hasBattery: Bool) -> [MonitorNavigationSection] {
         [MonitorNavigationSection(title: "", routes: [.summary])] + RouteCategory.allCases.map { category in
-            MonitorNavigationSection(title: category.title, routes: category.catalog.filter { route in
+            MonitorNavigationSection(title: category.title, routes: category.catalog.filter { $0.sidebarEntry == $0 }.filter { route in
                 switch route {
                 case .resource(.battery): hasBattery
                 default: SummaryPage.allCases.first { $0.route == route }.map { settings.shows($0) } ?? true
@@ -213,7 +213,8 @@ extension AppRoute {
 }
 
 extension MonitorStore {
-    /// What a Detail Page is about, shown after the page title; nil for other pages or once it has exited.
+    /// What a Detail Page is about, or the tab of a Page that has them, shown after the page title; nil for other
+    /// pages or once it has exited.
     var routeSubject: String? {
         switch route {
         case .application(let id): application(id: id)?.name
@@ -223,7 +224,7 @@ extension MonitorStore {
         case .agentSession(let id): environment.agentsModel.live.sessions.first { $0.id == id }.map { session in
             [session.agentName, session.project?.name].compactMap { $0 }.joined(separator: " · ")
         }
-        default: nil
+        default: route.tabTitle
         }
     }
 }
@@ -239,15 +240,15 @@ struct MonitorSidebar: View {
             VStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
                 ForEach(MonitorNavigation.sections(settings: settingsStore.settings, hasBattery: store.system?.battery?.isPresent == true)) { section in
                     if !section.title.isEmpty { header(section) }
-                    ForEach(MonitorNavigation.visibleRoutes(section, collapsed: collapsed, current: store.route.sidebarRoute), id: \.self) { route in
+                    ForEach(MonitorNavigation.visibleRoutes(section, collapsed: collapsed, current: store.route.sidebarEntry), id: \.self) { route in
                         Button { store.route = route } label: {
                             HStack(spacing: SidebarStyle.iconSpacing) {
                                 ResourceIcon(systemImage: route.systemImage, color: route.tint, size: 22)
-                                Text(route.title).lineLimit(1)
+                                Text(route.pageTitle).lineLimit(1)
                             }
                         }
-                        .buttonStyle(DetailNavigationStyle(selected: store.route.sidebarRoute == route, prominent: true))
-                        .help(route.title)
+                        .buttonStyle(DetailNavigationStyle(selected: store.route.sidebarEntry == route, prominent: true))
+                        .help(route.pageTitle)
                     }
                 }
             }

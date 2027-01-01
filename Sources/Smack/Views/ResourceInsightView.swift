@@ -234,7 +234,7 @@ struct ResourceInsightView: View {
             ResourceTitle(title: "GPU", systemImage: "cpu.fill", color: AppRoute.resource(.gpu).tint,
                           subtitle: GPUReadings.subtitle(name: system?.gpuName, cores: system?.gpuCoreCount), status: GPUReadings.status(system?.gpu))
         case .disk:
-            ResourceTitle(title: "Disk Activity", systemImage: "internaldrive", color: AppRoute.resource(.disk).tint,
+            ResourceTitle(title: "Disk", systemImage: "internaldrive", color: AppRoute.resource(.disk).tint,
                           subtitle: system.map { "\(DiskReadings.devices($0.disks).count) disks · \($0.volumes.count) volumes" })
         }
     }
@@ -322,11 +322,8 @@ struct ResourceInsightView: View {
         return VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
             chartToolbar
             chart.frame(height: 170)
-            HStack(alignment: .top, spacing: MonitorStyle.spacing) {
-                DiskDevicesCard(disks: DiskReadings.devices(system?.disks ?? []))
-                VolumesCard(volumes: system?.volumes ?? []).frame(maxWidth: 340)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            DiskDevicesCard(disks: DiskReadings.devices(system?.disks ?? []))
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

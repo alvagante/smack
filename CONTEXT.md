@@ -90,6 +90,10 @@ _Avoid_: Setup assistant, welcome screen, wizard
 One destination shown in the Panel, such as Summary, a Resource Insight, a Detail Page, or an inventory page.
 _Avoid_: Screen, tab, route
 
+**Page Tab**:
+One of the views sharing a Page because they show the same subject: Disk (Activity, Space) and History (Charts, Insights). The sidebar lists the Page once; switching tabs is not a step in Page History.
+_Avoid_: Subpage, segment
+
 **Detail Page**:
 A Page about one Application or one Process, organized in tabs.
 _Avoid_: Inspector, info view
@@ -115,7 +119,7 @@ The stack of previously visited Pages behind the Previous page button, cleared o
 _Avoid_: Back stack, breadcrumbs (which belong to the Storage Explorer)
 
 **Resource Insight**:
-The Page for one resource (CPU, Memory, Network, Disk Activity): a large live or historical chart above its heaviest processes.
+The Page for one resource (CPU, Memory, Network, the Activity tab of Disk): a large live or historical chart above its heaviest processes.
 _Avoid_: Resource detail, drilldown
 
 **Native Menu-Bar Item**:

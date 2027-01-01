@@ -13,6 +13,7 @@ struct DetailPageHeader<Title: View, Actions: View, Overview: View>: View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: 24) {
                 title.fixedSize()
+                PageTabPicker()
                 overview
                 Spacer(minLength: 0)
                 actionsView
@@ -20,6 +21,7 @@ struct DetailPageHeader<Title: View, Actions: View, Overview: View>: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: MonitorStyle.spacing) {
                     title
+                    PageTabPicker()
                     Spacer(minLength: 0)
                     actionsView
                 }

@@ -52,6 +52,11 @@ struct NavigationState {
         setRoute(newRoute, recordsHistory: true)
     }
 
+    /// Switches between the tabs of one Page, which is not a step in Page History.
+    mutating func selectTab(_ newRoute: AppRoute) {
+        setRoute(newRoute, recordsHistory: false)
+    }
+
     mutating func goBack() {
         guard let previous = routeHistory.popLast() else { return }
         setRoute(previous, recordsHistory: false)
