@@ -64,6 +64,7 @@ struct MonitorRootView: View {
         .alert("Smack", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("OK") { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
+        .modifier(OnScreenEnvironment(visibility: store.panelVisibility))
     }
 
     private var pageContent: some View {
@@ -123,6 +124,7 @@ struct MonitorRootView: View {
     func titleBarControls(layout: TitleBarLayout, onWidthChange: @escaping (CGFloat) -> Void) -> some View {
         MonitorTitleBarControls(store: store, settingsStore: settingsStore, layout: layout,
                                 onClose: onClose, onQuit: onQuit, onWidthChange: onWidthChange)
+            .modifier(OnScreenEnvironment(visibility: store.panelVisibility))
     }
 }
 
@@ -151,6 +153,7 @@ private struct MonitorTitleBarControls: View {
     @ObservedObject var settingsStore: SettingsStore
     @ObservedObject var layout: TitleBarLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isOnScreen) private var isOnScreen
     @StateObject private var exitControlsState = ExitControlsState()
     let onClose: () -> Void
     let onQuit: () -> Void
@@ -263,10 +266,10 @@ private struct MonitorTitleBarControls: View {
         }
         if options.showClock {
             Group {
-                if options.clockShowsSeconds {
-                    SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { context in clock(context.date) }
-                } else {
-                    SwiftUI.TimelineView(.everyMinute) { context in clock(context.date) }
+                switch options.clockRefresh(isOnScreen: isOnScreen) {
+                case .everySecond: SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { context in clock(context.date) }
+                case .everyMinute: SwiftUI.TimelineView(.everyMinute) { context in clock(context.date) }
+                case .paused: clock(Date())
                 }
             }
         }

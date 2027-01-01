@@ -2,6 +2,16 @@
 
 All notable changes to Smack are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- **Interface freed when closed:** the window's content is built on the first open, so starting Smack at login builds none, and it is freed once the window has been closed for five minutes. Reopening sooner finds the Page as it was; later, the same Page opens afresh, without its scroll position, search text or Profiling Run output. No cost while closed beyond one timer per close. Release measurement pending.
+
+### Fixed
+
+- **CPU use with the window out of sight:** the clock, Agent Session uptimes and relative dates hold still while the window is minimized, covered or on another Space. 1.4.1 took about 9% of one core there in a 20-second check. Release measurement pending.
+
 ## [1.4.1] - 2027-01-01
 
 ### Fixed

@@ -101,7 +101,7 @@ private struct SessionUptime: View {
         if let ended = session.endedAt {
             Text(Formatting.duration(ended.timeIntervalSince(session.startedAt)))
         } else {
-            Text(session.startedAt, style: .timer)
+            TickingDate(date: session.startedAt, style: .timer)
         }
     }
 }

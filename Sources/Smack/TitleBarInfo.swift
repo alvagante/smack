@@ -70,6 +70,14 @@ struct TitleBarSettings: Codable, Equatable, Sendable {
         }
     }
 
+    enum ClockRefresh: Equatable { case everySecond, everyMinute, paused }
+
+    /// Nobody reads the clock of a window that is out of sight, so it holds still there.
+    func clockRefresh(isOnScreen: Bool) -> ClockRefresh {
+        guard isOnScreen else { return .paused }
+        return clockShowsSeconds ? .everySecond : .everyMinute
+    }
+
     func clockText(_ date: Date) -> String {
         switch clockStyle {
         case .time: return date.formatted(date: .omitted, time: .shortened)

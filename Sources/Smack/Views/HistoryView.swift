@@ -326,6 +326,7 @@ private struct HistorySeries: Identifiable {
 }
 
 struct HistoryView: View {
+    @Environment(\.isOnScreen) private var isOnScreen
     @ObservedObject var store: MonitorStore
     @ObservedObject var model: HistoryViewModel
     /// The Historical Data page lists every program. A detail page locks the subject and hides that list.
@@ -858,7 +859,7 @@ struct HistoryView: View {
     private func programSummary(_ program: HistoricalProgram) -> Text {
         let minutes = model.visibleSpan / 60
         switch model.sort {
-        case .recent: return Text(program.lastSeen, style: .relative)
+        case .recent: return TickingDate.text(program.lastSeen, style: .relative, isOnScreen: isOnScreen)
         case .cpu: return Text("avg \(Formatting.percent(program.cpuTotal / minutes))")
         case .memory: return Text("avg \(Formatting.bytes(UInt64(max(0, program.memoryTotal / minutes))))")
         case .disk: return Text(Formatting.bytes(UInt64(max(0, program.diskBytes))))

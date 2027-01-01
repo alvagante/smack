@@ -257,7 +257,7 @@ struct InsightsView: View {
                                 Text(host.host).font(.callout.monospaced()).textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(host.ports.map(String.init).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
-                                Text(host.firstSeen, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                                TickingDate(date: host.firstSeen, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
                                 IPLookupLinks(host: host.host)
                             }
                         }
@@ -467,7 +467,7 @@ struct CrashTrendRowContent: View, Equatable {
                 .frame(width: 140, height: 18)
                 .help(zip(bucketStarts, row.buckets).map { "\($0.formatted(format)): \($1)" }.joined(separator: "\n"))
             Text(row.total.formatted()).monospacedDigit().frame(width: 40, alignment: .trailing)
-            Text(row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+            TickingDate(date: row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
                 .help("Latest report: \(row.latest.formatted(date: .abbreviated, time: .shortened))")
         }
     }
