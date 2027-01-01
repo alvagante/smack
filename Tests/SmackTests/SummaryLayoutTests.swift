@@ -343,7 +343,8 @@ private struct SpanningTile: View {
         host.frame = CGRect(origin: .zero, size: host.fittingSize)
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width == 920)
-        #expect(host.fittingSize.height == 686)
+        // Three capped rows, two gaps and the padding around the grid.
+        #expect(host.fittingSize.height == 3 * TileGrid.rowHeight + 2 * TileGrid.spacing + 32)
         if let path = ProcessInfo.processInfo.environment["SMACK_LAYOUT_PREVIEW_DIR"] {
             let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
             host.cacheDisplay(in: host.bounds, to: rep)
