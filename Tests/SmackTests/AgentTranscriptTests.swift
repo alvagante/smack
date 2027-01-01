@@ -638,3 +638,10 @@ private func titled(_ detail: TranscriptDetail) -> [String] { detail.sections.ma
     #expect(titled(gone) == ["Details: The transcript no longer contains this event."])
     #expect(titled(TranscriptDetailReader.process(event)) == ["Process: node", "Path: /bin/node"])
 }
+
+@Test func promptTitlesLeaveOutAgentMarkup() {
+    #expect(TranscriptText.promptTitle("<user_query>\nFix the login\n</user_query>") == "Fix the login")
+    #expect(TranscriptText.promptTitle("<task-note id=\"1\">Ship</task-note> it") == "Ship it")
+    #expect(TranscriptText.promptTitle("Return Array<Int> in a <div>") == "Return Array<Int> in a <div>")
+    #expect(TranscriptText.promptTitle("<system-reminder></system-reminder>") == "<system-reminder></system-reminder>")
+}

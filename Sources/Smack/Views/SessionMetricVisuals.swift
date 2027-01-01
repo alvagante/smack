@@ -38,13 +38,17 @@ struct SessionMetricSummary: Equatable {
 struct SessionMetricsBar: View {
     let summary: SessionMetricSummary
     var compact = false
+    /// Off where the uptime is already shown.
+    var showsDuration = true
+    /// Off above a timeline, whose overview strip shows the same.
+    var showsActivity = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 3 : 6) {
             HStack(alignment: .top, spacing: compact ? 8 : 18) {
                 metric("Tokens in", summary.input.map { $0.formatted() })
                 metric("Tokens out", summary.output.map { $0.formatted() })
-                metric("Duration", summary.duration.map(Formatting.duration))
+                if showsDuration { metric("Duration", summary.duration.map(Formatting.duration)) }
                 if !compact {
                     metric("Total tokens", summary.input.flatMap { input in summary.output.map { (input + $0).formatted() } })
                     if let model = summary.model { metric("Model", model) }
@@ -60,7 +64,7 @@ struct SessionMetricsBar: View {
                 }.frame(height: compact ? 3 : 5)
                     .help("Token mix: blue input, teal output")
             }
-            if let peak = summary.activity.max(), peak > 0 {
+            if showsActivity, let peak = summary.activity.max(), peak > 0 {
                 HStack(alignment: .bottom, spacing: 2) {
                     ForEach(Array(summary.activity.enumerated()), id: \.offset) { _, value in
                         RoundedRectangle(cornerRadius: 1).fill(Color.accentColor.opacity(0.55))

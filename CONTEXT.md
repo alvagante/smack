@@ -435,7 +435,7 @@ A Settings Pane is a grouped form of sections and rows, as in macOS System Setti
 | General | How the Panel opens, sound, login, quit |
 | Appearance | Display-only choices: glass, opacity, title bar |
 | Performance | The Performance Preset, Live Refresh, Battery Slowdown, Memory Budget, Inventory Cache |
-| Historical Data | Retention, resolution, size limit, Storage Usage, compaction, export and delete (also opened by Historical data and Insights) |
+| Historical Data | Retention, resolution, size limit, Storage Usage, compaction, export and delete (also opened by History) |
 | Alerts | Evaluation master switch, rules |
 | Automation | CLI socket, App Intents, URL navigation |
 | Privileged Helper | Superuser Sampling and the helper's install state |

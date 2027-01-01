@@ -57,13 +57,13 @@ enum ProcessSection: Hashable, Identifiable {
     var title: String {
         switch self {
         case .overview: "Overview"
-        case .history: "Historical Data"
+        case .history: "History"
         case .inspection(let tab): tab.rawValue
         case .provenance: "Provenance"
         case .files: "Open Files"
-        case .connections: "Network Connections"
+        case .connections: "Connections"
         case .threads: "Threads"
-        case .libraries: "Loaded Libraries"
+        case .libraries: "Libraries"
         }
     }
 
@@ -479,9 +479,6 @@ struct ProcessDetailView: View {
             if let app = store.application(containingProcess: process.id) {
                 ApplicationHeader(app: app) { store.route = .application(app.id) }
             }
-            ProvenanceHighlights(store: store, process: process) { model.section = .provenance }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .monitorSurface()
             DetailStatsGrid(stats: [
                 ResourceStat(title: "Disk read / write", systemImage: "internaldrive",
                              value: "\(Formatting.rate(process.diskReadRate)) / \(Formatting.rate(process.diskWriteRate))",
@@ -492,6 +489,9 @@ struct ProcessDetailView: View {
                 ResourceStat(title: "Idle wakeups", systemImage: "moon.zzz", value: Formatting.wakeups(process.packageIdleWakeupsPerSecond),
                              help: "Package idle wakeups per second.", color: .mint),
             ], color: .blue)
+            ProvenanceHighlights(store: store, process: process) { model.section = .provenance }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .monitorSurface()
             recentActivity(process)
             MetricCard(title: "Identity", systemImage: "person.text.rectangle", color: .gray) {
                 DetailFactGrid(facts: identity(process), minimumWidth: 200)

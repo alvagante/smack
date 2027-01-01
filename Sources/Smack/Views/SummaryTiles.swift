@@ -1,8 +1,11 @@
 import SwiftUI
 
 /// Ordered cell packing. A large tile reserves two rows without stretching its neighbors.
-/// Rows are `minimumColumnWidth` tall (shorter only on a narrower single column), however wide the columns get.
+/// Rows are `rowHeight` tall (shorter only on a narrower single column), however wide the columns get.
 enum TileGrid {
+    /// Fits a key figure, its caption and a small visual; a 2×2 tile fits a chart and five ranked rows.
+    static let rowHeight: CGFloat = 168
+
     static func columns(width: CGFloat, minimumColumnWidth: CGFloat, spacing: CGFloat) -> Int {
         guard width.isFinite, width > 0 else { return 1 }
         let fitting = Int((width + spacing) / (minimumColumnWidth + spacing))
@@ -12,7 +15,7 @@ enum TileGrid {
     static func frames(sizes: [SummaryTileSize], width: CGFloat, minimumColumnWidth: CGFloat, spacing: CGFloat) -> [CGRect] {
         let columns = columns(width: width, minimumColumnWidth: minimumColumnWidth, spacing: spacing)
         let unit = max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
-        let rowHeight = min(unit, minimumColumnWidth)
+        let rowHeight = min(unit, Self.rowHeight)
         var occupied = Set<Int>()
         var cursor = 0
         return sizes.map { size in

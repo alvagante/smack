@@ -12,6 +12,11 @@ Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Sett
 
 ### Changed
 
+- **Disk and History pages:** Disk Activity and Storage are now one Disk page with Activity and Space tabs, and Historical data and Insights one History page with Charts and Insights tabs. Summary tiles and `smack://` links open the right tab. Volumes appear only under Space.
+- **Less to scroll through:** Summary tiles are as tall as their content needs, Timeline's controls take two rows with dates and sources behind buttons, Homebrew packages have one menu, and Dev servers cards are shorter.
+- **Figures shown once:** AI agent sessions no longer repeat uptime, CPU, memory and event counts next to where they are already shown, and prompt titles leave out agent markup.
+- **Application and process pages:** sections have the same names and order, and charts where nothing happened are named in one line.
+- **Grouped lists:** temperature sensors that differ only by number are one row with the hottest reading, security checks that could not be read are listed last with their advice given once, and Dev environments lists installations instead of hiding them in a menu.
 - **Session Timeline over the whole window:** an Expand button (or the E key) hides everything around a running or saved session's timeline except the title bar and the sidebar, so its lanes and event details have room. Collapse, or leaving the session, brings the rest back. No cost.
 - **Settings next to what they change:** every page now has one Settings button, last in its header (⇧⌘,), that opens its Settings over the page. App settings keeps only what affects all of Smack, and links to each page's Settings, including hidden pages. Which events the Timeline records is set in one place, the Timeline's Settings. No Setting was removed and no value changes. No cost.
 - **Sections grouped on application and process pages:** they are grouped as In use now, Origin and security, and Diagnose. Click a heading to collapse its group; your choice is remembered. No cost.

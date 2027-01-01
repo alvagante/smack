@@ -13,25 +13,25 @@ import Testing
 
 @Test func tileGridKeepsExactFootprintsWithoutStretchingShortRows() {
     let frames = TileGrid.frames(sizes: [.square, .wide], width: 876, minimumColumnWidth: 210, spacing: 12)
-    #expect(frames == [CGRect(x: 0, y: 0, width: 210, height: 210),
-                       CGRect(x: 222, y: 0, width: 432, height: 210)])
+    #expect(frames == [CGRect(x: 0, y: 0, width: 210, height: 168),
+                       CGRect(x: 222, y: 0, width: 432, height: 168)])
 }
 
 @Test func tileGridCapsRowHeightWhenColumnsGrowWide() {
     let frames = TileGrid.frames(sizes: [.large, .square, .square, .wide], width: 1_272,
                                  minimumColumnWidth: 210, spacing: 12)
-    #expect(frames == [CGRect(x: 0, y: 0, width: 630, height: 432),
-                       CGRect(x: 642, y: 0, width: 309, height: 210),
-                       CGRect(x: 963, y: 0, width: 309, height: 210),
-                       CGRect(x: 642, y: 222, width: 630, height: 210)])
+    #expect(frames == [CGRect(x: 0, y: 0, width: 630, height: 348),
+                       CGRect(x: 642, y: 0, width: 309, height: 168),
+                       CGRect(x: 963, y: 0, width: 309, height: 168),
+                       CGRect(x: 642, y: 180, width: 630, height: 168)])
 }
 
 @Test func tileGridFitsSmallTilesBesideATallTileWithoutOverlap() {
     let frames = TileGrid.frames(sizes: [.large, .square, .square, .wide, .large], width: 876,
                                  minimumColumnWidth: 210, spacing: 12)
-    #expect(frames[0] == CGRect(x: 0, y: 0, width: 432, height: 432))
-    #expect(frames[3] == CGRect(x: 444, y: 222, width: 432, height: 210))
-    #expect(frames[4].minY == 444)
+    #expect(frames[0] == CGRect(x: 0, y: 0, width: 432, height: 348))
+    #expect(frames[3] == CGRect(x: 444, y: 180, width: 432, height: 168))
+    #expect(frames[4].minY == 360)
     for i in frames.indices {
         for j in frames.indices where j > i { #expect(!frames[i].intersects(frames[j])) }
     }
@@ -41,7 +41,7 @@ import Testing
     let frames = TileGrid.frames(sizes: [.square, .wide, .large], width: 180,
                                  minimumColumnWidth: 210, spacing: 12)
     #expect(frames.map(\.width) == [180, 180, 180])
-    #expect(frames.map(\.height) == [180, 180, 372])
+    #expect(frames.map(\.height) == [168, 168, 348])
     #expect(TileGrid.frames(sizes: [], width: 400, minimumColumnWidth: 210, spacing: 12).isEmpty)
 }
 

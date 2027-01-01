@@ -330,6 +330,13 @@ enum TranscriptText {
         return words.count > limit ? String(words.prefix(limit - 1)) + "…" : words
     }
 
+    /// A prompt's title without the markup agents wrap around it, such as `<system-reminder>` or `<user_query>`.
+    /// Only tag names with a hyphen or underscore count, so code like `Array<Int>` or `<div>` stays.
+    static func promptTitle(_ text: String) -> String {
+        let plain = title(String(text.prefix(2_000)).replacing(#/<\/?[a-z]+[-_][a-z0-9_-]*(?:\s[^<>]*)?>/#, with: " "))
+        return plain.isEmpty ? title(text) : plain
+    }
+
     /// Text in `content` that is either a string or an array of `{text: …}` blocks.
     static func joined(_ content: Any?) -> String {
         if let text = content as? String { return text }
@@ -476,7 +483,7 @@ struct ClaudeTranscriptParser: Sendable {
         if let name = TranscriptText.tag("command-name", in: text) {
             title = [name, TranscriptText.tag("command-args", in: text) ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         }
-        acc.add(TranscriptEvent(id: uuid, kind: .prompt, start: date, title: TranscriptText.title(title), sidechain: sidechain, ref: .lines([range])))
+        acc.add(TranscriptEvent(id: uuid, kind: .prompt, start: date, title: TranscriptText.promptTitle(title), sidechain: sidechain, ref: .lines([range])))
     }
 
     private mutating func assistant(_ message: [String: Any]?, uuid: String, date: Date, sidechain: Bool, range: TranscriptByteRange) {
@@ -620,7 +627,7 @@ struct CodexTranscriptParser: Sendable {
             acc.add(TranscriptEvent(id: fallbackID, kind: .compaction, start: date, title: "Context compacted", ref: ref))
         case "user_message":
             guard let text = payload.txString("message"), !text.isEmpty else { return }
-            acc.add(TranscriptEvent(id: fallbackID, kind: .prompt, start: date, title: TranscriptText.title(text), ref: ref), legacy: true)
+            acc.add(TranscriptEvent(id: fallbackID, kind: .prompt, start: date, title: TranscriptText.promptTitle(text), ref: ref), legacy: true)
         case "agent_message":
             guard let text = payload.txString("message"), !text.isEmpty else { return }
             acc.add(TranscriptEvent(id: fallbackID, kind: .answer, start: date, title: TranscriptText.title(text),
@@ -838,7 +845,7 @@ struct OpenCodeTranscriptParser: Sendable {
         switch type {
         case "user":
             let text = object.txString("text") ?? ""
-            if !text.isEmpty { events.append(TranscriptEvent(id: id, kind: .prompt, start: start, title: TranscriptText.title(text), ref: ref)) }
+            if !text.isEmpty { events.append(TranscriptEvent(id: id, kind: .prompt, start: start, title: TranscriptText.promptTitle(text), ref: ref)) }
         case "assistant":
             events = assistant(object, id: id, start: start)
         case "compaction":

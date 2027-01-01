@@ -265,7 +265,7 @@ private struct TimelineSessionSummary: View {
     @State private var summary = SessionMetricSummary(index: TranscriptIndex())
 
     var body: some View {
-        SessionMetricsBar(summary: summary)
+        SessionMetricsBar(summary: summary, showsDuration: session == nil, showsActivity: false)
         .padding(10)
         .monitorSurface()
         .onChange(of: model.version, initial: true) { summary = SessionMetricSummary(index: model.index, session: session, now: model.clock) }
@@ -369,17 +369,15 @@ private struct TimelineLaneChips: View {
     }
 }
 
+/// What the lanes and their counts do not show.
 private struct TimelineStats: View {
     @ObservedObject var model: SessionTimelineModel
 
     var body: some View {
-        let counts = Dictionary(model.events.map { ($0.kind, 1) }, uniquingKeysWith: +)
+        let edits = model.events.lazy.filter { $0.kind == .fileChange }.count
         let failures = model.events.lazy.filter { $0.status == .failed }.count
         HStack(spacing: 14) {
-            stat("person.fill", "\(counts[.prompt] ?? 0) prompts")
-            stat("terminal.fill", "\(counts[.command] ?? 0) commands")
-            stat("server.rack", "\(counts[.mcp] ?? 0) MCP calls")
-            stat("pencil.line", "\(counts[.fileChange] ?? 0) edits")
+            stat("pencil.line", "\(edits) edits")
             if failures > 0 { stat("exclamationmark.triangle.fill", "\(failures) failed", color: .red) }
             if model.index.dropped > 0 { stat("scissors", "\(model.index.dropped.formatted()) oldest not shown") }
             Spacer(minLength: 8)

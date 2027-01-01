@@ -267,7 +267,7 @@ private struct SummaryListRow: Identifiable { let id: String }
     }.frame(width: 444))
     grid.layoutSubtreeIfNeeded()
     #expect(grid.fittingSize.width <= 444)
-    #expect(grid.fittingSize.height == 210) // Fixed footprint, capped row height; links scroll within it.
+    #expect(grid.fittingSize.height == TileGrid.rowHeight) // Fixed footprint, capped row height; links scroll within it.
 }
 
 private func summaryAgentSession(_ id: Int32, parent: Int32? = nil, project: String = "smack") -> AgentSession {

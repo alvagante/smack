@@ -5,7 +5,7 @@ enum ApplicationTab: String, CaseIterable, Identifiable {
     case overview = "Overview"
     case processes = "Processes"
     case timeline = "Timeline"
-    case history = "Historical Data"
+    case history = "History"
     case files = "Open Files"
     case connections = "Connections"
     case threads = "Threads"
@@ -310,28 +310,48 @@ struct ApplicationDetailView: View {
 
     private var showsLiveGPU: Bool { model.range == .live && store.system?.gpuProcessStatus == .available }
 
-    /// CPU and GPU (Wakeups for history, which has no GPU) on the first row; Disk, Memory and Network on the second.
-    /// Each row splits the full width between its charts.
+    /// CPU, GPU (Wakeups for history, which has no GPU), Disk, Memory and Network, each row splitting the full width.
+    /// Charts whose every sample is zero are only named, so they take one line instead of a chart's height.
     private func chartRows(_ app: ApplicationMetrics) -> some View {
         VStack(spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                AppMetricChart(title: "CPU", lines: [line("CPU", .blue, .cpuUsage, app)], format: Formatting.percent)
-                if showsLiveGPU {
-                    AppMetricChart(title: "GPU", lines: [AppChartLine(title: "GPU", color: .indigo, points: store.recentGPUPoints[app.id] ?? [])], format: Formatting.percent)
-                }
-                if model.range != .live {
-                    AppMetricChart(title: "Wakeups", lines: [line("Wakeups", .teal, .wakeups, app)], format: Formatting.wakeups)
+            let charts = charts(app)
+            let shown = charts.filter { !$0.isIdle }
+            let idle = charts.filter(\.isIdle)
+            ForEach(Self.rows(shown.count), id: \.self) { row in
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(shown[row]) { AppMetricChart(title: $0.title, lines: $0.lines, format: $0.format) }
                 }
             }
-            HStack(alignment: .top, spacing: 12) {
-                AppMetricChart(title: "Disk", lines: [line("Read", .orange, .diskReadRate, app), line("Write", .pink, .diskWriteRate, app)], format: Formatting.rate)
-                AppMetricChart(title: "Memory", lines: [line("Memory", .purple, .memoryBytes, app)], format: { Formatting.bytes(UInt64(max(0, $0))) })
-                if model.range == .live, app.networkThroughput != nil {
-                    AppMetricChart(title: "Network", lines: networkLines(app), format: Formatting.rate)
-                }
+            if !idle.isEmpty {
+                Text("No activity in this range: " + idle.map(\.title).formatted(.list(type: .and)))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Up to three charts share a row; four or five take two rows.
+    nonisolated static func rows(_ count: Int) -> [Range<Int>] {
+        guard count > 3 else { return count == 0 ? [] : [0..<count] }
+        return [0..<2, 2..<count]
+    }
+
+    private func charts(_ app: ApplicationMetrics) -> [AppChart] {
+        var charts = [AppChart(title: "CPU", lines: [line("CPU", .blue, .cpuUsage, app)], alwaysShown: true, format: Formatting.percent)]
+        if showsLiveGPU {
+            charts.append(AppChart(title: "GPU", lines: [AppChartLine(title: "GPU", color: .indigo, points: store.recentGPUPoints[app.id] ?? [])], format: Formatting.percent))
+        }
+        if model.range != .live {
+            charts.append(AppChart(title: "Wakeups", lines: [line("Wakeups", .teal, .wakeups, app)], format: Formatting.wakeups))
+        }
+        charts.append(AppChart(title: "Disk", lines: [line("Read", .orange, .diskReadRate, app), line("Write", .pink, .diskWriteRate, app)], format: Formatting.rate))
+        charts.append(AppChart(title: "Memory", lines: [line("Memory", .purple, .memoryBytes, app)], alwaysShown: true,
+                               format: { Formatting.bytes(UInt64(max(0, $0))) }))
+        if model.range == .live, app.networkThroughput != nil {
+            charts.append(AppChart(title: "Network", lines: networkLines(app), format: Formatting.rate))
+        }
+        return charts
     }
 
     private func networkLines(_ app: ApplicationMetrics) -> [AppChartLine] {
@@ -718,6 +738,18 @@ private struct AppChartLine: Identifiable {
     let title: String
     let color: Color
     let points: [HistoricalPoint]
+}
+
+private struct AppChart: Identifiable {
+    var id: String { title }
+    let title: String
+    let lines: [AppChartLine]
+    var alwaysShown = false
+    let format: (Double) -> String
+    /// Recorded, but nothing happened. Missing data keeps its chart, which says so.
+    var isIdle: Bool {
+        !alwaysShown && lines.contains { !$0.points.isEmpty } && lines.allSatisfy { $0.points.allSatisfy { $0.peak <= 0 && $0.average <= 0 } }
+    }
 }
 
 private struct AppChartSample: Identifiable {
