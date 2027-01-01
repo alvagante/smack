@@ -1,4 +1,4 @@
-enum ResourceKind: String, CaseIterable, Identifiable {
+enum ResourceKind: String, CaseIterable, Identifiable, Codable {
     case cpu = "CPU"
     case memory = "Memory"
     case network = "Network"
@@ -10,7 +10,7 @@ enum ResourceKind: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum AppRoute: Hashable {
+enum AppRoute: Hashable, Codable {
     case summary
     case resource(ResourceKind)
     case applications

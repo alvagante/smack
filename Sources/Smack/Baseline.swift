@@ -47,7 +47,7 @@ struct BaselineSection: Codable, Sendable, Equatable {
 
 struct BaselineDocument: Codable, Sendable, Equatable {
     var schemaVersion = 1
-    var generator = ["app": "Smack", "version": "2.0.0-preview.12", "flavor": "direct"]
+    var generator = ["app": "Smack", "version": "2.0.0-preview.13", "flavor": "direct"]
     var capturedAt = Date()
     var name = ""
     var note = ""

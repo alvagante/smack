@@ -21,3 +21,18 @@ The window came back with the same Page, size, position and titlebar controls, b
 - Out of sight still costs about 2%. Live Data stops, but a 5-second stack sample showed SwiftUI laying the hidden Page out again, most likely for each background sample. Those samples reach the views through `MonitorStore`; the engine split has to end that.
 - Freeing the interface returns about 10 MB. 119 MB is still far above the proposed 50 MB budget, so most of the closed memory is not the interface.
 - Not measured: a launch that never opens the window.
+
+## Where the closed memory goes
+
+Later the same day, `footprint` with the window closed for at least 6 minutes, same Mac.
+
+| Build and state | Footprint | Malloc in use | Malloc fragmentation |
+| --- | --- | --- | --- |
+| preview.9, only Summary opened | 89 MB | 26 MB | 42 MB |
+| preview.9, about 18 Pages opened | 149 MB | 50 MB | 71 MB |
+| preview.11, same Pages, also drops baselines, live points and icons | 140 MB | 40 MB | 98 MB |
+| preview.12, `--background`, window never opened, 12 min | 23 MB | 8 MB | 8 MB |
+
+- This corrects the guess above: nearly all the closed memory does come from having shown the interface. Freeing its objects leaves the pages they shared partly in use, so macOS cannot take them back. `malloc_zone_pressure_relief` changed nothing measurable and was removed.
+- Collecting alone took 0.07% of one core on average and no idle wakeups (preview.12, minutes 2 to 12).
+- Hence the Background Relaunch in preview.13: a fresh process is the only way back to the smaller footprint.

@@ -204,6 +204,13 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         activityFeed.panelVisibilityChanged(visible) { [weak self] in self?.processes }
     }
 
+    /// Whether a restart would interrupt something the user started, or lose a Storage Scan they waited for.
+    var isBusy: Bool {
+        environment.homebrewModel.busy || environment.dockerModel.busy || environment.installedAppsModel.busy
+            || storageScanModel.isScanning || storageScanModel.result != nil || baselines.capturing
+    }
+    func agentSessionHandoff() async -> [AgentSession] { await scheduler.agentSessionHandoff() }
+
     /// Drops what only an open Panel shows and can read again. The last samples stay, for the command line tool.
     func releaseLiveData() {
         guard !panelVisible else { return }

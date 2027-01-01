@@ -37,6 +37,10 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var content: PanelContent?
     /// Counts closes, so a release scheduled by an earlier close leaves reopened content alone.
     private var closeCount = 0
+    /// Called once the closed window's content is gone.
+    var onContentReleased: (() -> Void)?
+    /// Whether the window is closed and its content gone.
+    var isContentReleased: Bool { content == nil && !panel.isVisible && !panel.isMiniaturized }
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     private var globalClickMonitor: Any?
@@ -230,6 +234,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         content = nil
         store.releaseLiveData()
         ApplicationIconCache.clear()
+        onContentReleased?()
     }
 
     /// Swaps in a window of the new style, reopening it if the old one was showing.

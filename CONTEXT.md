@@ -251,6 +251,10 @@ _Avoid_: TTL, refresh interval
 Metric sampling performed while the Panel is not visible, according to user-configured intervals.
 _Avoid_: Background usage
 
+**Background Relaunch**:
+Smack replacing itself with a fresh copy that has no window, five minutes after the window closed, to give back the memory the interface used.
+_Avoid_: Restart helper, respawn
+
 **Historical Data**:
 Previously collected metric samples and Activity Events retained for later inspection, including across restarts.
 _Avoid_: Live Data, history log

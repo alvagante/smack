@@ -84,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private var store: MonitorStore?
     private var scheduler: CollectionScheduler?
     private var history: HistoryRepository?
+    private var handoffFile: URL?
     private var activityObservers: ActivitySystemObservers?
     private let terminateApplication: () -> Void
     private(set) var didSynchronizeOnTeardown = false
@@ -160,6 +161,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 commitInterval: HistoryRepository.appCommitInterval
             )
             self.history = history
+            handoffFile = RelaunchHandoff.file(in: directory)
+            let handoff = RelaunchHandoff.take(from: RelaunchHandoff.file(in: directory))
             let settingsStore = SettingsStore()
             let privilegedClient = PrivilegedSamplingClient()
             let privilegedController = PrivilegedSamplingController(client: privilegedClient)
@@ -181,6 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 networkPortCollector: NetworkPortCollector(privileged: privilegedClient),
                 history: history,
                 settings: settingsStore.settings,
+                resumedAgentSessions: handoff?.agentSessions ?? [],
                 onSystem: { [weak self] sample in
                     Task { @MainActor in self?.store?.receive(sample) }
                 },
@@ -232,6 +236,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let nativeMenuBarStore = NativeMenuBarStore()
             panelController = PanelController(store: store, nativeMenuBarStore: nativeMenuBarStore, statusItem: statusItem)
             store.setVisible(false)
+            store.releaseLiveData()
+            if let handoff { store.route = handoff.route }
+            panelController?.onContentReleased = { [weak self] in self?.relaunchInBackground() }
             if Onboarding.isPending() {
                 // A link that launched Smack waits until Onboarding is done; the Panel then opens either way,
                 // so the user sees where it lives with the Window style just chosen.
@@ -250,13 +257,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             } else if let url = pendingNavigationURL {
                 pendingNavigationURL = nil
                 openNavigationURL(url)
-            } else if CommandLine.arguments.contains("--background") {
+            } else if CommandLine.arguments.contains(BackgroundRelaunch.argument) {
                 // Collects with the window closed until the user opens it, so no interface is built.
             } else if CommandLine.arguments.contains("--open-panel") || settingsStore.settings.panel.windowStyle == .standardWindow {
                 panelController?.showPinned()
             }
         } catch {
             NSAlert(error: error).runModal()
+            NSApplication.shared.terminate(nil)
+        }
+    }
+
+    /// Trades this process for one without the interface's memory. While the user's own work is running, tries again
+    /// five minutes later; opening the window calls it off.
+    private func relaunchInBackground() {
+        let app = Bundle.main.bundleURL
+        guard app.pathExtension == "app", let store, let handoffFile, onboarding == nil,
+              panelController?.isContentReleased == true else { return }
+        guard !store.isBusy else {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(300))
+                self?.relaunchInBackground()
+            }
+            return
+        }
+        Task {
+            let handoff = RelaunchHandoff(savedAt: Date(), route: store.route, agentSessions: await store.agentSessionHandoff())
+            guard panelController?.isContentReleased == true, !store.isBusy else { return }
+            do {
+                try handoff.save(to: handoffFile)
+                try BackgroundRelaunch.start(app: app)
+            } catch { return } // Keeps running as it is, only with more memory.
             NSApplication.shared.terminate(nil)
         }
     }

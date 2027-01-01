@@ -130,6 +130,7 @@ actor CollectionScheduler {
         networkPortCollector: NetworkPortCollecting,
         history: any CollectionHistoryStoring,
         settings: CollectionSettings,
+        resumedAgentSessions: [AgentSession] = [],
         onSystem: @escaping @Sendable (SystemSample) -> Void,
         onProcesses: @escaping @Sendable (ProcessSnapshot) -> Void,
         onInventory: @escaping @Sendable (String, ProcessInventory) -> Void = { _, _ in },
@@ -160,7 +161,7 @@ actor CollectionScheduler {
         self.activity = activity ?? ActivityRecorder(metadata: history)
         self.settings = settings
         self.tracksAgentSessions = Self.wantsAgentSessions(settings, rules: [])
-        self.agentSessions = AgentSessionTracker(definitions: Self.agentDefinitions(settings))
+        self.agentSessions = AgentSessionTracker(definitions: Self.agentDefinitions(settings), resuming: resumedAgentSessions)
         self.onSystem = onSystem
         self.onProcesses = onProcesses
         self.onInventory = onInventory
@@ -251,6 +252,7 @@ actor CollectionScheduler {
     }
 
     var isTrackingAgentSessions: Bool { tracksAgentSessions }
+    func agentSessionHandoff() async -> [AgentSession] { await agentSessions.handoff() }
     var trackedAgentIDs: [String] { agentSessions.definitions.map(\.id) }
 
     func updateFeatureSettings(_ value: CollectionSettings) async {
