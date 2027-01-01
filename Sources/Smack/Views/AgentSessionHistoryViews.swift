@@ -25,11 +25,14 @@ struct PastSessionDetail: View {
     let transcript: PastTranscript
     @ObservedObject var store: MonitorStore
     var onIndex: (TranscriptIndex) -> Void = { _ in }
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     var body: some View {
         VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
-            ResourceTitle(title: transcript.agentName, systemImage: "clock.arrow.circlepath",
-                          color: AppRoute.agents.tint, subtitle: subtitle)
+            if !expanded.wrappedValue {
+                ResourceTitle(title: transcript.agentName, systemImage: "clock.arrow.circlepath",
+                              color: AppRoute.agents.tint, subtitle: subtitle)
+            }
             SessionTimelineView(source: transcript.source, session: nil,
                                 transcripts: store.settingsStore.settings.devTools.readsTranscripts(of: transcript.agentID),
                                 interval: store.settingsStore.settings.sampling.liveRefreshSeconds,

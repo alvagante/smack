@@ -149,7 +149,9 @@ actor AgentSessionTracker {
     private var logs: [String: AgentSessionLog] = [:]
     private var logChecked: [String: Date] = [:]
 
-    init(definitions: [AgentDefinition] = AgentDefinition.catalog, mcp: McpConfigReader = McpConfigReader(), resolver: any ProjectResolving = ProjectResolver(),
+    /// - Parameter resuming: Sessions tracked before a restart. Those that ended meanwhile are reported as ended.
+    init(definitions: [AgentDefinition] = AgentDefinition.catalog, resuming: [AgentSession] = [],
+         mcp: McpConfigReader = McpConfigReader(), resolver: any ProjectResolving = ProjectResolver(),
          arguments: @escaping @Sendable (ProcessIdentity) -> [String]? = {
              guard ProcessInspection.isCurrentUserProcess($0) else { return nil }
              let values = ProcessInspection.launchContext(pid: $0.pid)?.arguments
@@ -162,10 +164,13 @@ actor AgentSessionTracker {
          }) {
         self.definitions = definitions; self.resolver = resolver; self.mcp = mcp
         self.arguments = arguments; self.directory = directory
+        sessions = Dictionary(resuming.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
+    /// Every session to hand over to the next launch.
+    func handoff() -> [AgentSession] { ordered() }
+
     func update(_ snapshot: ProcessSnapshot, network: NetworkPortSnapshot? = nil) async -> (sessions: [AgentSession], events: [ActivityEvent]) {
-        guard !Capabilities.isSandboxed else { return ([], []) }
         guard !Task.isCancelled, (latestRequest ?? lastTimestamp).map({ snapshot.timestamp > $0 }) ?? true else { return (ordered(), []) }
         let all = snapshot.applications.flatMap(\.processes) + snapshot.backgroundProcesses
         guard !all.isEmpty, snapshot.warning == nil else { return (ordered(), []) }

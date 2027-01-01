@@ -3,14 +3,16 @@ import Foundation
 
 @MainActor
 final class MonitorStore: ObservableObject, EnvironmentContext {
+    /// Live Data below is announced through this rather than `@Published`, so a hidden Panel stays still.
+    private let updates = PanelUpdates()
     @Published private(set) var posture: PostureSnapshot?
     func receive(_ snapshot: PostureSnapshot) { posture = snapshot }
     func receive(_ inventory: StartupInventory) { startupItemsModel.receiveCached(inventory) }
-    @Published var system: SystemSample?
+    var system: SystemSample? { willSet { updates.willChange() } }
     /// Hostname and primary network for the titlebar, re-read only when interface addresses change.
     @Published private(set) var hostIdentity = HostIdentity()
     private var hostIdentityKey: [String: [String]]?
-    @Published var processes: ProcessSnapshot?
+    var processes: ProcessSnapshot? { willSet { updates.willChange() } }
     @Published private var navigation = NavigationState()
     var route: AppRoute {
         get { navigation.route }
@@ -19,6 +21,8 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     var previousRoute: AppRoute? { navigation.previousRoute }
     var navigationFilters: ViewFilters { navigation.filters }
     private var liveMetrics = LiveMetrics()
+    /// Off once the closed Panel's content is freed, so background samples don't refill charts nobody sees.
+    private var recordsLiveMetrics = true
     var recentMetrics: LiveMetricHistory { liveMetrics.system }
     var recentCPU: [HistoricalPoint] { liveMetrics.cpuPoints }
     /// Recent samples per application and background-process ID, bounded by `LiveMetricHistory`'s capacity.
@@ -28,12 +32,15 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     private func updateNavigation(_ change: (inout NavigationState) -> Void) {
         let previous = route
         change(&navigation)
-        if route != previous { environment.routeChanged() }
+        if route != previous {
+            pageSettings.close()
+            environment.routeChanged()
+        }
     }
-    @Published private(set) var networkPorts: NetworkPortSnapshot?
-    @Published private(set) var networkPortsLoading = false
+    private(set) var networkPorts: NetworkPortSnapshot? { willSet { updates.willChange() } }
+    private(set) var networkPortsLoading = false { willSet { updates.willChange() } }
     @Published var errorMessage: String?
-    @Published private(set) var historyHealth = HistoryHealth()
+    private(set) var historyHealth = HistoryHealth() { willSet { updates.willChange() } }
 
     lazy var alertRules: AlertRuleStore = makeAlertRuleStore()
     private func makeAlertRuleStore() -> AlertRuleStore {
@@ -97,6 +104,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     let processDetailViewModel = ProcessDetailViewModel()
     let networkPortsViewModel = NetworkPortsViewModel()
     let settingsViewModel = SettingsViewModel()
+    let pageSettings = PageSettingsState()
     let storageScanModel: StorageScanModel
     let startupItemsModel = StartupItemsModel()
     let environment: EnvironmentMonitoring
@@ -131,6 +139,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         activityFeed = ActivityFeedModel(events: history, metadata: history, defaults: defaults)
         insights = InsightsModel(history: history)
         inspection = ProcessInspectionModel(knowledgeBase: knowledgeBase) { process in await scheduler.inventory(for: process) }
+        updates.announce = { [weak self] in self?.objectWillChange.send() }
         historyViewModel.showEvents = settingsStore.settings.activity.showEventsOnCharts
         startupItemsModel.onInventory = { [weak self] inventory in
             guard let self else { return }
@@ -164,6 +173,10 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         environment.apply(settings: settings)
     }
 
+    func selectTab(_ route: AppRoute) {
+        updateNavigation { $0.selectTab(route) }
+    }
+
     func goBack() {
         updateNavigation { $0.goBack() }
     }
@@ -181,12 +194,36 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
 
     func setVisible(_ visible: Bool) {
         Task { await scheduler.setVisible(visible) }
+        announceLiveData(visible)
         // Only a real transition counts: the launch-time hide must not overwrite the previous session's last look.
+        if visible { recordsLiveMetrics = true }
         guard visible != panelVisible else { return }
         panelVisible = visible
         panelVisibility.visible = visible
         environment.visibilityChanged()
         activityFeed.panelVisibilityChanged(visible) { [weak self] in self?.processes }
+    }
+
+    /// Whether a restart would interrupt something the user started, or lose a Storage Scan they waited for.
+    var isBusy: Bool {
+        environment.homebrewModel.busy || environment.dockerModel.busy || environment.installedAppsModel.busy
+            || storageScanModel.isScanning || storageScanModel.result != nil || baselines.capturing
+    }
+    func agentSessionHandoff() async -> [AgentSession] { await scheduler.agentSessionHandoff() }
+
+    /// Drops what only an open Panel shows and can read again. The last samples stay, for the command line tool.
+    func releaseLiveData() {
+        guard !panelVisible else { return }
+        recordsLiveMetrics = false
+        liveMetrics = LiveMetrics()
+        baselines.rows = []
+    }
+
+    /// Holds back view updates from background samples while the Panel is out of sight.
+    func announceLiveData(_ visible: Bool) {
+        updates.setVisible(visible)
+        environment.agentsModel.live.updates.setVisible(visible)
+        activityFeed.updates.setVisible(visible)
     }
 
     // MARK: Activity
@@ -232,7 +269,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     }
 
     func receive(_ sample: SystemSample) {
-        liveMetrics.receive(sample, processes: processes)
+        if recordsLiveMetrics { liveMetrics.receive(sample, processes: processes) }
         system = sample
         let addresses = Dictionary(sample.interfaces.map { ($0.name, $0.addresses) }, uniquingKeysWith: { first, _ in first })
         if addresses != hostIdentityKey {
@@ -243,7 +280,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
 
     func receive(_ snapshot: ProcessSnapshot) {
         guard processes.map({ snapshot.timestamp > $0.timestamp }) ?? true else { return }
-        liveMetrics.receive(snapshot)
+        if recordsLiveMetrics { liveMetrics.receive(snapshot) }
         processes = snapshot
         environment.receive(snapshot)
         var liveIDs = Set<String>()
@@ -285,6 +322,17 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     }
 
     /// Opens a Project Detail Page on one section; the page takes the section once when it appears.
+    /// Shows a Settings Pane where it lives: over its Page, or in Settings for an app pane.
+    func openSettings(_ pane: SettingsPane) {
+        if let page = pane.route {
+            if route.settingsPane != pane { route = page }
+            pageSettings.open()
+        } else {
+            settingsViewModel.pane = pane
+            route = .settings
+        }
+    }
+
     func openProject(_ root: String, section: ProjectSection = .overview) {
         updateNavigation { $0.openProject(root, section: section) }
     }

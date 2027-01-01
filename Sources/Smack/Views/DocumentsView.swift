@@ -78,7 +78,7 @@ struct DocumentsView: View {
         }
         .background(MonitorStyle.page)
         .task(id: loadID) {
-            guard visibility.visible, !Capabilities.isSandboxed, state.mode == .recent else { return }
+            guard visibility.visible, state.mode == .recent else { return }
             await model.refresh(scope: state.scope, days: state.days,
                 cacheInterval: store.settingsStore.settings.devTools.inventoryCache.slowInventory)
         }

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Smack
 
@@ -44,6 +45,18 @@ import Testing
     #expect(options.clockShowsSeconds)
     options.clockPattern = "  "
     #expect(options.clockText(date) == date.formatted(date: .omitted, time: .shortened))
+}
+
+@Test @MainActor func clockAndDatesHoldStillWhileTheWindowIsOutOfSight() {
+    var options = TitleBarSettings()
+    #expect(options.clockRefresh(isOnScreen: true) == .everyMinute)
+    options.clockStyle = .timeWithSeconds
+    #expect(options.clockRefresh(isOnScreen: true) == .everySecond)
+    #expect(options.clockRefresh(isOnScreen: false) == .paused)
+
+    let date = Date(timeIntervalSince1970: 1_800_000_000)
+    #expect(TickingDate.text(date, style: .timer, isOnScreen: true) == Text(date, style: .timer))
+    #expect(TickingDate.text(date, style: .timer, isOnScreen: false) == Text(verbatim: Formatting.date(date)))
 }
 
 @Test func hostIdentityPrefersConfigdPrimaryThenEthernet() {

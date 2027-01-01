@@ -10,6 +10,8 @@ enum ProcessInspectionTab: String, CaseIterable, Identifiable {
     case security = "Security"
     case fileActivity = "File Activity"
     var id: Self { self }
+    /// Shows what the process is doing rather than where it comes from.
+    var isDiagnostic: Bool { self == .logs || self == .fileActivity }
 }
 
 struct InspectionField: Identifiable, Sendable {
@@ -41,16 +43,12 @@ enum ProcessInspection {
     }
 
     static func launchContext(pid: Int32) -> LaunchContext? {
-#if SMACK_APP_STORE
-        return nil
-#else
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
         var count = 1_048_576
         var buffer = [UInt8](repeating: 0, count: count)
         let status = buffer.withUnsafeMutableBytes { sysctl(&mib, 3, $0.baseAddress, &count, nil, 0) }
         guard status == 0 else { return nil }
         return parseArguments(Data(buffer.prefix(count)))
-#endif
     }
 
     static func parseArguments(_ data: Data) -> LaunchContext? {

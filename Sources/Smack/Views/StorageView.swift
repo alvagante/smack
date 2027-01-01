@@ -18,7 +18,7 @@ struct StorageView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 DetailPageHeader(padding: 0) {
-                    ResourceTitle(title: "Storage", systemImage: "externaldrive", color: AppRoute.resource(.storage).tint,
+                    ResourceTitle(title: "Disk", systemImage: "internaldrive", color: AppRoute.resource(.disk).tint,
                                   subtitle: "Find what takes up space")
                 } actions: {
                     EmptyView()
@@ -33,9 +33,6 @@ struct StorageView: View {
                 scanControls
                 if model.scope == .disk {
                     permissions
-                } else if Capabilities.isSandboxed {
-                    Text("Choose your home folder to grant read access for this scan.")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
                 if model.isScanning { scanProgress }
                 if let error = model.error {
@@ -78,6 +75,7 @@ struct StorageView: View {
                     .font(.caption2).foregroundStyle(.secondary)
             }
             .padding(12).background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+            .help(volume.mountPath)
         }
     }
 
@@ -85,7 +83,7 @@ struct StorageView: View {
         HStack {
             Picker("Scan scope", selection: $model.scope) {
                 Text("Home").tag(StorageScanScope.home)
-                if !Capabilities.isSandboxed { Text("Full Disk").tag(StorageScanScope.disk) }
+                Text("Full Disk").tag(StorageScanScope.disk)
             }
             .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 220)
             .disabled(model.isScanning)
@@ -281,19 +279,7 @@ struct StorageView: View {
             model.showSetup = true
             return
         }
-        if Capabilities.isSandboxed {
-            let panel = NSOpenPanel()
-            panel.canChooseDirectories = true
-            panel.canChooseFiles = false
-            panel.allowsMultipleSelection = false
-            panel.message = "Select your home folder to scan its disk usage."
-            panel.prompt = "Scan Folder"
-            panel.directoryURL = URL(fileURLWithPath: "/Users/\(NSUserName())")
-            guard panel.runModal() == .OK, let url = panel.url else { return }
-            model.scan(root: url)
-        } else {
-            model.scan(root: model.scope == .home ? FileManager.default.homeDirectoryForCurrentUser : URL(fileURLWithPath: "/"))
-        }
+        model.scan(root: model.scope == .home ? FileManager.default.homeDirectoryForCurrentUser : URL(fileURLWithPath: "/"))
     }
 }
 

@@ -14,7 +14,8 @@ extension HistoryRepository: ActivityEventQuerying {}
 final class ActivityFeedModel: ObservableObject {
     /// The newest 500 Activity Events seen this session, deduplicated by id. The database is the source for
     /// older ones; this list also covers events whose write failed.
-    @Published private(set) var recentEvents: [ActivityEvent] = []
+    private(set) var recentEvents: [ActivityEvent] = [] { willSet { updates.willChange() } }
+    let updates = PanelUpdates()
     @Published private(set) var activityDiff: ActivityDiff?
     /// True when the last What changed query failed, so the Summary strip can say so without blocking.
     @Published private(set) var activityDiffUnavailable = false
@@ -32,6 +33,7 @@ final class ActivityFeedModel: ObservableObject {
         self.events = events
         self.metadata = metadata
         self.defaults = defaults
+        updates.announce = { [weak self] in self?.objectWillChange.send() }
     }
 
     /// Merges new events and returns the ones not seen before.

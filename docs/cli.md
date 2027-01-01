@@ -8,7 +8,7 @@ sudo ln -sf /Applications/Smack.app/Contents/Helpers/smack /usr/local/bin/smack
 ```
 
 Smack must be running; `--launch` starts it and waits up to ten seconds for the first sample.
-Turn the CLI, Shortcuts actions and `smack://` links on or off in Settings > Automation.
+Turn the CLI, Shortcuts actions and `smack://` links on or off in App settings > Automation.
 
 ## Commands
 
@@ -44,7 +44,7 @@ snapshot confirms the listener, and `end unknown` otherwise. A Smack without thi
 | `summary` | One record: the Summary digest of the last 24 hours | fixed |
 | `disk` | Programs by bytes written (logical writes; `lowerBound` when only the busiest processes are stored) | `--since`, default 24 hours |
 | `churn` | Programs by starts, with `restartsOften` | `--since`, default 24 hours |
-| `destinations` | Program and public host pairs first seen (Direct Build only) | last 24 hours, fixed |
+| `destinations` | Program and public host pairs first seen | last 24 hours, fixed |
 | `crashes` | Diagnostic reports per program, by kind from the file name, with the latest report | `--since`, default 24 hours |
 | `pattern` | Seven rows, Monday first: average of `--metric` (default `cpu`) for hours `h00` to `h23`; empty when not recorded | `--since`, default 28 days |
 

@@ -33,7 +33,6 @@ import Testing
     store.resourceInsightViewModel.scope = .all
     for range in InsightRange.allCases {
         store.resourceInsightViewModel.range = range
-        #expect(view.hasProcessList == !Capabilities.isSandboxed)
         #expect(view.rows().map(\.name) == ["Busy", "Quiet"])
         let row = try #require(view.rows().first)
         #expect(row.value == 200)

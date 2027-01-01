@@ -324,7 +324,6 @@ private func makeTemporaryDirectory() throws -> URL {
     print("RACE swaps=\(swaps.load(ordering: .relaxed)) inventories=\(inventories) events=\(observed) slowest=\(slowest)")
 }
 
-#if !SMACK_APP_STORE
 // Opt-in: needs a packaged app binary because the signature child is the app executable.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_ENRICHMENT_APP"] != nil, "Set SMACK_ENRICHMENT_APP to a packaged Smack binary"))
 func persistenceLiveEnrichmentStormWithPackagedChild() async throws {
@@ -382,7 +381,6 @@ func persistenceLiveEnrichmentStormWithPackagedChild() async throws {
     #expect(recovered.count == 40 && recovered.allSatisfy { $0.subject.contains("/cancelled-") })
     print("ENRICHMENT cancel latency=\(cancelElapsed) recovered=\(recovered.count)")
 }
-#endif
 
 @Test func profileFormattingDoesNotCreateFalseDiffs() async throws {
     let root = try makeTemporaryDirectory()
@@ -409,7 +407,6 @@ func persistenceLiveEnrichmentStormWithPackagedChild() async throws {
     #expect(CodeSigningVerdict.fields(verificationSucceeded: true, metadata: .unavailable)["signing"] == "unknown")
 }
 
-#if !SMACK_APP_STORE
 @MainActor @Test func watcherLiveFSEventsCreationDeletionRecreationAndStorm() async throws {
     let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".smack-watcher-fixture-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
@@ -475,7 +472,6 @@ func persistenceLiveEnrichmentStormWithPackagedChild() async throws {
     try Data("second".utf8).write(to: file)
     try await waitFor { state.withLock { $0.events.contains { $0.subject == file.path && $0.details["change"] == "added" } } }
 }
-#endif
 
 @Test func persistenceFixtureBaselinePartialCategoriesChangesAndCancellation() async throws {
     let root = try makeTemporaryDirectory()
@@ -565,4 +561,11 @@ func persistenceLiveEnrichmentStormWithPackagedChild() async throws {
     #expect(await scanner.scan(metadata: history, enrich: false).1.isEmpty)
     try Data("changed".utf8).write(to: file)
     #expect(await scanner.scan(metadata: history, enrich: false).1.contains { $0.subject == file.path })
+}
+
+@Test func uncheckedPostureAdviceIsGivenOnce() {
+    let shared = [PostureCheck.unknown("sip", "No access"), .unknown("guest", "Not set")]
+    let other = PostureCheck(id: "mdm", status: .unknown, summary: "Unavailable", evidence: "", remediation: nil)
+    let groups = PostureAdviceGroup.groups([shared[0], other, shared[1]])
+    #expect(groups.map { $0.checks.map(\.id) } == [["sip", "guest"], ["mdm"]])
 }

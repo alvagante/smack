@@ -23,7 +23,6 @@ struct ProcessNetworkSample: Sendable {
 enum ProcessNetworkCollector {
     static func stream(interval: TimeInterval,
                        receive: @escaping @Sendable (ProcessNetworkSample?) async -> Void) async {
-        guard !Capabilities.isSandboxed else { return }
         let (samples, continuation) = AsyncStream<ProcessNetworkSample?>.makeStream(bufferingPolicy: .bufferingNewest(1))
         await withTaskGroup(of: Void.self) { group in
             group.addTask {

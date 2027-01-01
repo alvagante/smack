@@ -14,29 +14,27 @@ struct ProjectsSummaryTile: View {
     @Environment(\.summaryTileSize) private var tileSize
 
     var body: some View {
-        if !Capabilities.isSandboxed {
-            let projects = ProjectSummaryRows.recent(model.snapshot?.projects ?? [])
-            let links = ProjectRelation.index(roots: projects.map(\.root), servers: devServers.devServers ?? [],
-                                              containers: docker.snapshot?.containers ?? [], sessions: sessions.sessions)
-            let branches = Set(projects.compactMap(\.git?.branch)).count
-            let portCount = links.values.reduce(0) { $0 + ProjectSummaryPort.entries(servers: $1.servers).count }
-            SummaryTile(route: .projects,
-                headline: model.snapshot.map { "\($0.projects.count) \($0.projects.count == 1 ? "repository" : "repositories")" }
-                    ?? (model.loading ? "Discovering…" : "Explore projects"),
-                caption: model.folders.isEmpty ? "Add a project folder to discover Git repositories"
-                    : model.snapshot.map { _ in
-                        ["\(branches) \(branches == 1 ? "branch" : "branches")",
-                         portCount > 0 ? "\(portCount) \(portCount == 1 ? "port" : "ports")" : nil,
-                         "newest first"].compactMap { $0 }.joined(separator: " · ")
-                    }
-                    ?? "Git repositories under your project folders",
-                interactiveVisual: true, open: open) {
-                if !projects.isEmpty {
-                    ProjectSummaryRows(projects: projects, links: links, openProject: openProject, openSession: openSession, limit: tileSize.rowLimit)
+        let projects = ProjectSummaryRows.recent(model.snapshot?.projects ?? [])
+        let links = ProjectRelation.index(roots: projects.map(\.root), servers: devServers.devServers ?? [],
+                                          containers: docker.snapshot?.containers ?? [], sessions: sessions.sessions)
+        let branches = Set(projects.compactMap(\.git?.branch)).count
+        let portCount = links.values.reduce(0) { $0 + ProjectSummaryPort.entries(servers: $1.servers).count }
+        SummaryTile(route: .projects,
+            headline: model.snapshot.map { "\($0.projects.count) \($0.projects.count == 1 ? "repository" : "repositories")" }
+                ?? (model.loading ? "Discovering…" : "Explore projects"),
+            caption: model.folders.isEmpty ? "Add a project folder to discover Git repositories"
+                : model.snapshot.map { _ in
+                    ["\(branches) \(branches == 1 ? "branch" : "branches")",
+                     portCount > 0 ? "\(portCount) \(portCount == 1 ? "port" : "ports")" : nil,
+                     "newest first"].compactMap { $0 }.joined(separator: " · ")
                 }
+                ?? "Git repositories under your project folders",
+            interactiveVisual: true, open: open) {
+            if !projects.isEmpty {
+                ProjectSummaryRows(projects: projects, links: links, openProject: openProject, openSession: openSession, limit: tileSize.rowLimit)
             }
-            .task { if model.snapshot == nil { await model.refresh() } }
         }
+        .task { if model.snapshot == nil { await model.refresh() } }
     }
 }
 
@@ -262,10 +260,6 @@ struct ProjectsView: View {
                 if model.loading { ProgressView().controlSize(.small) }
                 ToolbarIconButton(title: "Add project folder…", systemImage: "folder.badge.plus", color: .blue, action: addFolder)
                     .disabled(model.loading)
-                ToolbarIconButton(title: "Manage project folders…", systemImage: "gearshape", color: .gray) {
-                    store.settingsViewModel.pane = .development
-                    store.route = .settings
-                }
                 RefreshButton { Task { await model.refresh() } }.disabled(model.loading || model.measuring || model.loadingStatuses)
             } overview: {
                 overview
@@ -915,8 +909,8 @@ struct ProjectDockerSection: View {
             }
             Text(enabled
                  ? (model.liveStats ? "Statistics refresh with the Docker inventory while this tab is open."
-                                    : "Container statistics: Off in Settings › Docker.")
-                 : "Container statistics: Off. Show Docker on Summary in Settings › Docker to collect them.")
+                                    : "Container statistics: Off in Docker › Settings.")
+                 : "Container statistics: Off. Show Docker on Summary in Docker › Settings to collect them.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear {

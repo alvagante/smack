@@ -307,7 +307,7 @@ private func makeTestTempDir() throws -> URL {
 
     /// Ticking views keep redrawing in a closed window for as long as it holds them.
     @Test(arguments: [WindowStyle.panel, .standardWindow])
-    func closedWindowHoldsNoContentUntilReopened(style: WindowStyle) throws {
+    func contentLeavesAClosedWindowAndIsFreedLater(style: WindowStyle) throws {
         let directory = try makeTestTempDir()
         defer { try? FileManager.default.removeItem(at: directory) }
         let history = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
@@ -336,12 +336,18 @@ private func makeTestTempDir() throws -> URL {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         defer { NSStatusBar.system.removeStatusItem(statusItem) }
         var removals: [@MainActor () -> Void] = []
+        var releases: [@MainActor () -> Void] = []
         let controller = PanelController(
             store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
             setActivationPolicy: { _ in }, activate: {}, frameAutosaveName: nil,
-            reduceMotion: { true }, deferFrameSave: { _ in }, deferContentRemoval: { removals.append($0) }
+            reduceMotion: { true }, deferFrameSave: { _ in }, deferContentRemoval: { removals.append($0) },
+            deferContentRelease: { releases.append($0) }
         )
         defer { controller.close() }
+
+        // A launch that never opens the window, as at login, builds no interface.
+        #expect(controller.window.contentViewController == nil)
+        #expect(controller.window.titlebarAccessoryViewControllers.isEmpty)
 
         controller.open()
         let content = try #require(controller.window.contentViewController)
@@ -373,6 +379,97 @@ private func makeTestTempDir() throws -> URL {
         #expect(controller.window.contentViewController == nil)
         controller.open()
         #expect(controller.window.contentViewController === content)
+
+        // Releases left from earlier closes touch neither the open window nor the content of a later close.
+        releases.forEach { $0() }
+        #expect(controller.window.contentViewController === content)
+        releases = []
+        controller.close()
+        controller.open()
+        controller.close()
+        try #require(releases.count == 2)
+        releases[0]()
+        controller.open()
+        #expect(controller.window.contentViewController === content)
+
+        // Closed for long enough: the next open builds a new interface.
+        releases = []
+        controller.close()
+        try #require(releases.count == 1)
+        releases[0]()
+        #expect(controller.window.contentViewController == nil)
+        controller.open()
+        let rebuilt = try #require(controller.window.contentViewController)
+        #expect(rebuilt !== content)
+        #expect(controller.window.titlebarAccessoryViewControllers.count == 1)
+    }
+
+    /// Anything still holding the interface after its release would keep its memory and its observers.
+    @Test func releasedContentLeavesMemory() throws {
+        let directory = try makeTestTempDir()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = try HistoryRepository(databaseURL: directory.appendingPathComponent("history.sqlite"))
+        let suiteName = "PanelControllerTests-Release-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settingsStore = SettingsStore(defaults: defaults, legacyDefaults: nil)
+        settingsStore.update { $0.panel.panelSound = .none }
+        let client = PrivilegedSamplingClient()
+        let scheduler = CollectionScheduler(
+            systemCollector: SystemCollector(),
+            processCollector: ProcessSnapshotService(local: ProcessCollector(), privileged: client),
+            inventoryCollector: InventoryCollector(privileged: client),
+            networkPortCollector: NetworkPortCollector(privileged: client),
+            history: history,
+            settings: settingsStore.settings,
+            onSystem: { _ in },
+            onProcesses: { _ in },
+            onInventory: { _, _ in },
+            onNetworkPorts: { _ in }
+        )
+        let store = MonitorStore(settingsStore: settingsStore, history: history, scheduler: scheduler)
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        defer { NSStatusBar.system.removeStatusItem(statusItem) }
+        var release: (@MainActor () -> Void)?
+        var keptUntilReleased = false
+        let controller = PanelController(
+            store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
+            setActivationPolicy: { _ in }, activate: {}, frameAutosaveName: nil,
+            reduceMotion: { true }, deferFrameSave: { _ in }, deferContentRemoval: { _ in },
+            deferContentRelease: { release = $0 }
+        )
+        weak var content: NSViewController?
+        var shown = false
+        // No `#require` in this closure: it crashes the Swift 6.1 type checker.
+        autoreleasepool {
+            controller.open()
+            content = controller.window.contentViewController
+            shown = content != nil
+            store.receive(obsSystem(at: 1_000))
+            store.receive(obsSnapshot([obsProcess(20)], at: 1_000))
+            store.baselines.rows = [(directory, BaselineDocument(name: "Saved"))]
+            controller.close()
+            keptUntilReleased = !store.recentProcessPoints.isEmpty && !store.baselines.rows.isEmpty
+            release?()
+        }
+        #expect(keptUntilReleased)
+        #expect(store.recentProcessPoints.isEmpty && store.recentMetrics.points.isEmpty)
+        #expect(store.baselines.rows.isEmpty)
+        // Background samples keep the latest values but fill no charts until the window is open again.
+        store.receive(obsSystem(at: 1_060))
+        store.receive(obsSnapshot([obsProcess(20)], at: 1_060))
+        #expect(store.recentProcessPoints.isEmpty && store.recentMetrics.points.isEmpty)
+        #expect(store.processes?.timestamp == Date(timeIntervalSince1970: 1_060))
+        store.setVisible(true)
+        store.receive(obsSystem(at: 1_061))
+        #expect(store.recentMetrics.points.count == 1)
+        store.setVisible(false)
+        #expect(shown && release != nil)
+        // AppKit lets go of a closed window's views on a later pass of the run loop.
+        for _ in 0..<50 where content != nil {
+            autoreleasepool { _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01)) }
+        }
+        #expect(content == nil)
     }
 
     @Test func savingTheWindowFrameDoesNotReapplyFeatureSettings() throws {
@@ -441,7 +538,9 @@ private func makeTestTempDir() throws -> URL {
         let store = MonitorStore(settingsStore: settingsStore, history: history, scheduler: scheduler)
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         defer { NSStatusBar.system.removeStatusItem(statusItem) }
-        let controller = PanelController(store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem)
+        // Unnamed, so a frame saved by an earlier run on this Mac is not restored.
+        let controller = PanelController(store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
+                                         frameAutosaveName: nil)
         controller.showPinned()
         defer { controller.close() }
         let panel = controller.window

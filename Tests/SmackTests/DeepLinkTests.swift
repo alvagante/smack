@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import Smack
 
-private func parseLink(_ text: String, flavor: DistributionFlavor = .direct) -> DeepLink {
+private func parseLink(_ text: String) -> DeepLink {
     DeepLinkParser.parse(URL(string: text)!, resolveProcess: { $0 == 42 ? "42-start" : nil },
-        resolveApplication: { $0 == "com.example.live" ? "app-id" : nil }, flavor: flavor)
+        resolveApplication: { $0 == "com.example.live" ? "app-id" : nil })
 }
 
 @Test func deepLinkDocumentedRoutes() {
@@ -46,14 +46,6 @@ private func parseLink(_ text: String, flavor: DistributionFlavor = .direct) -> 
     "smack://app/com.example%2Fkill", "smack://app/%00", "smack://unknown"])
 func deepLinkInvalidInputFallsBackToSummary(_ text: String) {
     #expect(parseLink(text) == DeepLink())
-}
-
-@Test func deepLinkEditionGates() {
-    for host in ["ports", "port/443", "docker", "homebrew", "dev", "home", "agents", "installed", "startup", "security"] {
-        #expect(parseLink("smack://" + host, flavor: .appStore).route == .unavailable("Not available in this edition"))
-    }
-    #expect(parseLink("smack://settings/alerts", flavor: .appStore).route == .settings)
-    #expect(parseLink("smack://timeline", flavor: .appStore).route == .timeline)
 }
 
 @Test func sharedProcessPreparationKeepsRuleTrackingIndependent() async {
@@ -106,13 +98,11 @@ func deepLinkInvalidInputFallsBackToSummary(_ text: String) {
     #expect(store.timelineViewModel.selectedKinds.isEmpty)
     store.navigate(to: URL(string: "smack://settings/alerts")!)
     #expect(store.settingsViewModel.pane == .alerts)
-    if Capabilities.flavor == .direct {
-        store.navigate(to: URL(string: "smack://port/443")!)
-        #expect(store.networkPortsViewModel.port == 443)
-        #expect(store.networkPortsViewModel.mode == .listening)
-        store.navigate(to: URL(string: "smack://ports")!)
-        #expect(store.networkPortsViewModel.port == nil)
-    }
+    store.navigate(to: URL(string: "smack://port/443")!)
+    #expect(store.networkPortsViewModel.port == 443)
+    #expect(store.networkPortsViewModel.mode == .listening)
+    store.navigate(to: URL(string: "smack://ports")!)
+    #expect(store.networkPortsViewModel.port == nil)
     store.navigate(to: URL(string: "smack://settings?kill=42")!)
     #expect(store.route == .summary)
 }

@@ -1,4 +1,4 @@
-enum ResourceKind: String, CaseIterable, Identifiable {
+enum ResourceKind: String, CaseIterable, Identifiable, Codable {
     case cpu = "CPU"
     case memory = "Memory"
     case network = "Network"
@@ -10,7 +10,7 @@ enum ResourceKind: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-enum AppRoute: Hashable {
+enum AppRoute: Hashable, Codable {
     case summary
     case resource(ResourceKind)
     case applications
@@ -37,7 +37,6 @@ enum AppRoute: Hashable {
     case systemDetails
     case security
     case baseline
-    case unavailable(String)
 }
 
 struct NavigationState {
@@ -51,6 +50,11 @@ struct NavigationState {
     mutating func navigate(to newRoute: AppRoute, filters newFilters: ViewFilters? = nil) {
         if let newFilters { filters = newFilters }
         setRoute(newRoute, recordsHistory: true)
+    }
+
+    /// Switches between the tabs of one Page, which is not a step in Page History.
+    mutating func selectTab(_ newRoute: AppRoute) {
+        setRoute(newRoute, recordsHistory: false)
     }
 
     mutating func goBack() {

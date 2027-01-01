@@ -64,7 +64,6 @@ final class PrivilegedSamplingController: ObservableObject {
     /// Called at launch. Registers with SMAppService if needed (that shows a notification, not
     /// a password prompt); the legacy install is never started without a user action.
     func prepare(enabled: Bool) {
-        guard Capabilities.supportsPrivilegedSampling else { return }
         if mode == .serviceManagement {
             if enabled, service.status == .notRegistered, !LegacyHelperInstaller.isInstalled {
                 register()
@@ -76,7 +75,6 @@ final class PrivilegedSamplingController: ObservableObject {
     }
 
     func setEnabled(_ enabled: Bool) {
-        guard Capabilities.supportsPrivilegedSampling else { return }
         errorMessage = nil
         Task {
             if enabled {
@@ -125,11 +123,6 @@ final class PrivilegedSamplingController: ObservableObject {
     }
 
     func refresh() async {
-        guard Capabilities.supportsPrivilegedSampling else {
-            state = .unsupported
-            client.setAvailable(false)
-            return
-        }
         legacyInstallPresent = LegacyHelperInstaller.isInstalled
         switch mode {
         case .unsupported:
@@ -155,7 +148,7 @@ final class PrivilegedSamplingController: ObservableObject {
     }
 
     func captureFileActivity(identity: ProcessIdentity) async -> FileActivityPayload? {
-        guard Capabilities.supportsPrivilegedSampling, case .running = state else { return nil }
+        guard case .running = state else { return nil }
         return await client.captureFileActivity(pid: identity.pid, startTime: identity.startTime)
     }
 

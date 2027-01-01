@@ -81,17 +81,13 @@ import Testing
         #expect(quitTriggered == true)
     }
 
-    @Test func settingsPanesFollowCapabilities() {
+    @Test func everySettingsPaneIsListedOnce() {
         let panes = SettingsPane.groups.flatMap { $0 }
         #expect(panes.first == .general)
         #expect(panes.last == .about)
-        #expect(panes.contains(.helper) == Capabilities.supportsPrivilegedSampling)
-        for pane in [SettingsPane.development, .docker, .agents, .otherPages] {
-            #expect(panes.contains(pane) == !Capabilities.isSandboxed)
-        }
-        #expect(panes.contains(.security) == (Capabilities.supportsPostureChecks || Capabilities.supportsPersistenceWatching || Capabilities.supportsStartupItems))
-        #expect([SettingsPane.performance, .system, .processes, .network, .alerts, .activity, .history, .automation].allSatisfy(panes.contains))
         #expect(Set(panes).count == panes.count)
-        #expect(Set(SettingsPane.allCases.filter(\.isAvailable)) == Set(panes), "every available pane is in a sidebar group")
+        #expect(panes.allSatisfy { $0.route == nil }, "app panes stay in Settings")
+        #expect(Set(panes).isDisjoint(with: SettingsPane.pagePanes))
+        #expect(Set(SettingsPane.allCases) == Set(panes + SettingsPane.pagePanes), "every pane is a group entry or a page link")
     }
 }

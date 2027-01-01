@@ -1,71 +1,56 @@
-# Distribution flavors
+# Distribution
 
 Smack is distributed through GitHub releases and the `alvagante/tap` cask. Releases are signed with
 Developer ID and notarized (decision 2026-11-04, superseding the 2026-11-01 ad-hoc decision); the release
 workflow fails instead of falling back to ad hoc. The cask keeps stripping quarantine until the first
-notarized release ships, then drops it. The App Store flavor is retained
-for compilation only and is not planned for distribution; its runtime and 42 existing test issues are
-out of scope. App Sandbox prevents that flavor from using the root sampling helper.
+notarized release ships, then drops it.
 
-| | Direct build | App Store build |
-|---|---|---|
-| Sandbox | no | `com.apple.security.app-sandbox` |
-| Signing | Developer ID, hardened runtime, notarized and stapled for releases; ad hoc or self-signed for local builds | not distributed; future packaging requirements below |
-| Directory usage scans | home or startup disk, optional root access | user-selected folder |
-| Superuser sampling | opt-in root helper | unavailable |
-| Native menu-bar icons | yes, private window-server APIs and ScreenCaptureKit | unavailable |
-| Menu-bar click forwarding | yes, Accessibility events | unavailable |
-| Dev servers | projects, git branches, container/Compose mapping, confirmed stop and directory actions; CLI v2 | unavailable |
-| Projects | Git repositories under Project Folders, Project Runtimes, related dev servers, Compose containers and Agent Sessions | unavailable |
-| Network ports | libproc, all visible processes | unavailable: sandbox denies descriptor inspection |
-| Dev environments | discover runtimes and version managers, inspect versions, packages and paths | unavailable: sandbox denies runtime inspection |
-| Homebrew | installed and outdated packages, search/install, upgrades, uninstall/reinstall, pinning, user services, cleanup | unavailable: sandbox denies running brew |
-| Installed apps | inventory, on-demand sizes, confirmed move to Trash | unavailable: sandbox restricts discovery and removal |
-| AI agents | local configuration inventory and live process sessions, MCP attribution, resource totals, recent commands and log locations | unavailable: sandbox restricts agent directories |
-| User home | configuration browser and bounded file previews | unavailable: sandbox restricts home-directory access |
-| Process/application inspections | launch context, logs, startup, security, helper filesystem trace | unavailable: sandbox restricts inspection tools and helper |
-| Per-process/application network rates | live rates and sparklines, sampled while visible | unavailable: sandbox denies nettop |
-| Startup items | `launchctl`, `sfltool dumpbtm`, `crontab`, System Events; daemons need an administrator password | unavailable: sandbox denies launching these tools |
-| Launch at login | `SMAppService.mainApp` | `SMAppService.mainApp` |
-| Activity Timeline: process, volume, sleep, power, thermal and pressure events | yes | yes |
-| Listener events | yes | unavailable: Network Ports is direct-only |
-| Startup item change events | yes | unavailable: the startup page is direct-only |
-| GPU, memory pressure, swap | yes | yes |
-| Per-process wakeups | yes | current process only; others read "Unavailable" |
-| Process ancestry and knowledge base | yes | yes |
-| Signature, architecture, quarantine | yes | where the executable is readable; otherwise partial |
-| Launchd job label from the startup inventory | yes | unavailable: the inventory is direct-only |
-| Gatekeeper check (`spctl`) | on demand | unavailable: the sandbox denies launching it |
-| Profiling (`footprint`, `vmmap`, `heap`, `leaks`, `sample`) | on demand, own-user processes | unavailable: the sandbox denies launching these tools |
-| Terminate and Force Kill | yes; Terminate asks applications to quit, Force Kill sends SIGKILL | unavailable: the sandbox denies signaling other processes |
-| Hardware temperature sensors | yes, undocumented IOHIDEventSystemClient, read only while the thermal page is open | unavailable: private interface, not compiled in |
-| Update channel | GitHub release zip and `alvagante/tap` cask | not planned |
-| Insights: spike attribution, disk write ledger, process churn, Summary digest | yes | yes, from the history the build records |
-| Insights: new network destinations | yes, when connection events are on (off by default) | unavailable: connection events are direct-only |
-| Threshold/event alerts and navigation URLs | yes | yes, available metrics only |
-| Typed App Intents | five packaged actions; macOS 27.2 checks accepted by user, macOS 15 unverified | compile only; runtime out of scope |
-| Same-UID control socket and CLI | cached queries, bounded history, future-only follow, delivery controls, CSV/TSV output | unavailable, no socket/CLI |
-| Offline posture | scheduled checks, explicit unknown states; TCC requires FDA | unavailable, explicit edition limitation |
-| Persistence | launchd and selected file hashes, bounded offline signature verification | unavailable |
-| BTM and profile polling | hourly with v2 helper; BTM stays manual without helper | unavailable |
+There is one build, not sandboxed. The sandboxed App Store build was removed in 2.0: it was never
+distributed, and the App Sandbox ruled out the helper and most local environment pages. Exports and the
+control protocol keep `flavor: direct` so existing readers still work.
 
-## Why superuser cannot be in the App Store build
-
-A root launchd daemon is not sandboxed and cannot be registered by a sandboxed app.
-Mac App Store guidelines require the app and its embedded helpers to run in the App
-Sandbox, and a root helper is outside it. `SMAppService.daemon` registration therefore
-fails for the App Store build, and App Review rejects the entitlement combination.
-
-The same restriction rules out the previous implementation details:
-
-| Previous implementation | Sandbox result |
+| Feature | Support |
 |---|---|
-| `Process` running `/usr/sbin/lsof` | denied: arbitrary executable launch |
-| `CGSGetProcessMenuBarWindowList`, `CGSGetScreenRectForWindow` | private API, review rejection |
-| `AXIsProcessTrusted`, `CGEvent.post` to other apps | not acceptable for a sandboxed MAS app |
-| `proc_pid_rusage` for every PID | denied for other users and protected processes |
+| Signing | Developer ID, hardened runtime, notarized and stapled for releases; ad hoc or self-signed for local builds |
+| Directory usage scans | home or startup disk, optional root access |
+| Superuser sampling | opt-in root helper |
+| Native menu-bar icons | yes, private window-server APIs and ScreenCaptureKit |
+| Menu-bar click forwarding | yes, Accessibility events |
+| Dev servers | projects, git branches, container/Compose mapping, confirmed stop and directory actions; CLI v2 |
+| Projects | Git repositories under Project Folders, Project Runtimes, related dev servers, Compose containers and Agent Sessions |
+| Network ports | libproc, all visible processes |
+| Dev environments | discover runtimes and version managers, inspect versions, packages and paths |
+| Homebrew | installed and outdated packages, search/install, upgrades, uninstall/reinstall, pinning, user services, cleanup |
+| Installed apps | inventory, on-demand sizes, confirmed move to Trash |
+| AI agents | local configuration inventory and live process sessions, MCP attribution, resource totals, recent commands and log locations |
+| User home | configuration browser and bounded file previews |
+| Process/application inspections | launch context, logs, startup, security, helper filesystem trace |
+| Per-process/application network rates | live rates and sparklines, sampled while visible |
+| Startup items | `launchctl`, `sfltool dumpbtm`, `crontab`, System Events; daemons need an administrator password |
+| Launch at login | `SMAppService.mainApp` |
+| Activity Timeline: process, volume, sleep, power, thermal and pressure events | yes |
+| Listener events | yes |
+| Startup item change events | yes |
+| GPU, memory pressure, swap | yes |
+| Per-process wakeups | yes |
+| Process ancestry and knowledge base | yes |
+| Signature, architecture, quarantine | yes |
+| Launchd job label from the startup inventory | yes |
+| Gatekeeper check (`spctl`) | on demand |
+| Profiling (`footprint`, `vmmap`, `heap`, `leaks`, `sample`) | on demand, own-user processes |
+| Terminate and Force Kill | yes; Terminate asks applications to quit, Force Kill sends SIGKILL |
+| Hardware temperature sensors | yes, undocumented IOHIDEventSystemClient, read only while the thermal page is open |
+| Update channel | GitHub release zip and `alvagante/tap` cask |
+| Insights: spike attribution, disk write ledger, process churn, Summary digest | yes |
+| Insights: new network destinations | yes, when connection events are on (off by default) |
+| Threshold/event alerts and navigation URLs | yes |
+| Typed App Intents | five packaged actions; macOS 27.2 checks accepted by user, macOS 15 unverified |
+| Same-UID control socket and CLI | cached queries, bounded history, future-only follow, delivery controls, CSV/TSV output |
+| Offline posture | scheduled checks, explicit unknown states; TCC requires FDA |
+| Persistence | launchd and selected file hashes, bounded offline signature verification |
+| BTM and profile polling | hourly with v2 helper; BTM stays manual without helper |
 
-## Direct build
+## Building
 
 ```bash
 Scripts/build-app.sh release
@@ -77,7 +62,7 @@ open dist/Smack.app
 1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in `Sources/Smack/Resources/Info.plist` and the
    baseline generator version in `Sources/Smack/Baseline.swift`.
 2. Move `[Unreleased]` in `CHANGELOG.md` under the new version and date.
-3. Run `swift test --no-parallel` and the App Store compile, then the release measurement from `CONTEXT.md`.
+3. Run `swift test --no-parallel`, then the release measurement from `CONTEXT.md`.
 4. Merge to `main` and push a `v<version>` tag. `release.yml` tests, signs with Developer ID, notarizes,
    publishes the zip and DMG, and updates the `alvagante/tap` cask version and sha256.
 
@@ -184,42 +169,7 @@ sudo rm -f /Library/LaunchDaemons/it.lab42.smack.helper.plist \
   /Library/PrivilegedHelperTools/it.lab42.smack.helper
 ```
 
-## App Store build (compile-only, not planned for distribution)
-
-```bash
-SMACK_FLAVOR=app-store Scripts/build-app.sh release
-```
-
-The build:
-
-- compiles with `-DSMACK_APP_STORE`
-- applies `Sources/Smack/Resources/Smack.entitlements`
-- omits `SmackHelper` and its launchd property list
-- removes `NSScreenCaptureUsageDescription` from `Info.plist`
-- embeds `SMACK_PROVISIONING_PROFILE` when set
-
-The App Store flavor still collects system-wide CPU, memory, network, disk, storage,
-battery, thermal state, GPU name, applications, and the process list through public APIs.
-App Sandbox denies `process-info-pidfdinfo` and `process-info-rusage` for other processes,
-so it cannot show Network Ports, memory, disk activity, or energy impact for anything but
-its own processes. CPU usage and thread counts remain available. The Applications view
-shows a warning and renders the unavailable values as a dash.
-
-`NetworkPortCollector` no longer launches `lsof` in either flavor; it enumerates file
-descriptors with libproc and reads socket information with `proc_pidfdinfo`. In the App
-Store build the feature is hidden because the sandbox denies the operation.
-
-### Entitlements
-
-`Sources/Smack/Resources/Smack.entitlements` contains only:
-
-- `com.apple.security.app-sandbox`
-- `com.apple.security.files.user-selected.read-write` for the history export save panel
-- `com.apple.security.files.bookmarks.app-scope` to reopen the log files added to the Timeline
-
-No network entitlement is needed: lookup links open in the browser with `NSWorkspace`.
-
-### Privacy manifest
+## Privacy manifest
 
 `PrivacyInfo.xcprivacy` declares the required-reason APIs the app uses:
 
@@ -229,58 +179,24 @@ No network entitlement is needed: lookup links open in the browser with `NSWorks
 
 No data is collected or transmitted by Smack itself.
 
-### App Review notes
-
-- No private APIs are compiled into the App Store binary.
-- No Screen Recording or Accessibility permission is requested.
-- No privileged helper, launch daemon, or setuid binary is included.
-- External lookups happen only after a click and open a normal browser tab.
-- History stays in the app container and exports only after a save-panel choice.
-
 ## Verification
 
 ```bash
-# Sandbox entitlement is present (App Store build)
-codesign -d --entitlements :- dist/Smack.app
-
-# Helper and daemon plist are present (direct build)
+# Helper and daemon plist are present
 find dist/Smack.app/Contents/Library dist/Smack.app/Contents/MacOS -maxdepth 2 -type f
-
-# The App Store build must not reference the private window server API
-nm -u dist/Smack.app/Contents/MacOS/Smack | grep -E 'CGS(GetProcessMenuBarWindowList|GetScreenRectForWindow)' && echo 'private API found'
 
 # Signing and Gatekeeper
 codesign --verify --strict --verbose=2 dist/Smack.app
 spctl --assess --type execute --verbose dist/Smack.app
 
-# Runtime capability report for the current flavor
+# Runtime capability report
 dist/Smack.app/Contents/MacOS/Smack --diagnose
 ```
 
-`--diagnose` prints the flavor, sandbox state, process and port counts, and whether the
+`--diagnose` prints the process and port counts, and whether the
 GPU, disks, volumes, and battery were readable. It exits without opening the panel.
 
-## App Store packaging
+## Baselines
 
-The App Store archive needs the Apple Distribution identity, the App Store provisioning
-profile, and an installer package:
-
-```bash
-export SMACK_FLAVOR=app-store
-export SMACK_SIGN_IDENTITY="Apple Distribution: Alessandro Franceschi (TEAMID)"
-export SMACK_PROVISIONING_PROFILE="$PWD/Smack_AppStore.provisionprofile"
-Scripts/build-app.sh release
-
-productbuild --component dist/Smack.app /Applications \
-  --sign "3rd Party Mac Developer Installer: Alessandro Franceschi (TEAMID)" \
-  dist/Smack.pkg
-```
-
-Upload `Smack.pkg` with Transporter or `xcrun altool --upload-app`. The manual workflow
-in `.github/workflows/app-store.yml` builds the signed archive when the signing secrets
-are configured.
-
-Baseline capture is available in both editions. Direct builds support all inventories; profiles and full
-BTM require the current helper. App Store capture is limited to system and apps visible in the container,
-with other sections marked unavailable. Baseline CLI is direct-only. Portable JSON and JSON/Markdown
-drift report export are available from the Baselines page.
+Baselines support all inventories; profiles and full BTM require the current helper. Portable JSON and
+JSON/Markdown drift report export are available from the Baselines page.

@@ -11,26 +11,54 @@ import Testing
         #expect(routes.contains(.summary))
         #expect(routes.contains(.systemDetails))
         #expect(routes.contains(.settings))
-        #expect(routes.contains(.insights))
+        #expect(routes.contains(.history))
         #expect(routes.contains(.resource(.battery)))
-        for resource in ResourceKind.allCases { #expect(routes.contains(.resource(resource))) }
-        if !Capabilities.isSandboxed {
-            for page in SummaryPage.allCases { #expect(routes.contains(page.route)) }
-        }
+        for resource in ResourceKind.allCases where resource != .storage { #expect(routes.contains(.resource(resource))) }
+        for page in SummaryPage.allCases { #expect(routes.contains(page.route)) }
     }
 
-    @Test func navigationHonorsHiddenPagesHardwareAndEdition() {
+    @Test func tabbedPagesAreListedOnceAndStaySelected() {
+        let routes = MonitorNavigation.sections(settings: CollectionSettings(), hasBattery: true).flatMap(\.routes)
+        #expect(!routes.contains(.resource(.storage)) && !routes.contains(.insights))
+        #expect(AppRoute.resource(.storage).sidebarEntry == .resource(.disk))
+        #expect(AppRoute.insights.sidebarEntry == .history)
+        #expect(AppRoute.resource(.storage).pageTitle == "Disk" && AppRoute.resource(.storage).tabTitle == "Space")
+        #expect(AppRoute.history.pageTitle == "History" && AppRoute.history.tabTitle == "Charts")
+        #expect(AppRoute.application("a").sidebarEntry == .applications)
+        #expect(AppRoute.resource(.cpu).tabGroup == nil)
+        #expect(AppRoute.resource(.storage).category?.title == "Health", "tabs keep their own color")
+    }
+
+    @Test func navigationHonorsHiddenPagesAndHardware() {
         var settings = CollectionSettings()
         settings.hiddenPages = SummaryPage.allCases
         let sections = MonitorNavigation.sections(settings: settings, hasBattery: false)
         let routes = sections.flatMap(\.routes)
         #expect(!routes.contains(.resource(.battery)))
         #expect(sections.first { $0.title == "Environment" }?.routes == [.systemDetails])
-        #expect(routes.contains(.networkPorts) == Capabilities.supportsNetworkPortInspection)
-        #expect(routes.contains(.startupItems) == Capabilities.supportsStartupItems)
-        #expect(routes.contains(.security) == Capabilities.supportsPostureChecks)
-        #expect(sections.first { $0.title == "Work" }?.routes == (Capabilities.isSandboxed ? nil : [.documents]))
+        #expect(routes.contains(.networkPorts))
+        #expect(routes.contains(.startupItems))
+        #expect(routes.contains(.security))
+        #expect(sections.first { $0.title == "Work" }?.routes == [.documents])
         #expect(sections.allSatisfy { !$0.routes.isEmpty })
+    }
+
+    @Test func collapsedGroupsKeepOnlyTheCurrentPage() throws {
+        let sections = MonitorNavigation.sections(settings: CollectionSettings(), hasBattery: true)
+        let work = try #require(sections.first { $0.title == "Work" })
+        #expect(MonitorNavigation.visibleRoutes(work, collapsed: [], current: .summary) == work.routes)
+        #expect(MonitorNavigation.visibleRoutes(work, collapsed: ["Work"], current: .summary).isEmpty)
+        #expect(MonitorNavigation.visibleRoutes(work, collapsed: ["Work"], current: .docker) == [.docker])
+        let smack = try #require(sections.last)
+        #expect(MonitorNavigation.visibleRoutes(smack, collapsed: [smack.title], current: nil) == [.settings], "Settings stays in reach")
+    }
+
+    @Test func collapsedGroupsAreRemembered() throws {
+        #expect(CollectionSettings().panel.collapsedSidebarGroups == ["Work", "Environment"])
+        var settings = CollectionSettings()
+        settings.panel.collapsedSidebarGroups = []
+        let decoded = try JSONDecoder().decode(CollectionSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.panel.collapsedSidebarGroups.isEmpty)
     }
 
     @Test func sidebarSectionsAreRouteCategories() {
@@ -73,7 +101,6 @@ import Testing
         #expect(AppRoute.process("process").sidebarRoute == .applications)
         #expect(AppRoute.project("/repo").sidebarRoute == .projects)
         #expect(AppRoute.resource(.cpu).sidebarRoute == .resource(.cpu))
-        #expect(AppRoute.unavailable("Unsupported").sidebarRoute == nil)
     }
 
     @Test func groupedShellRendersInBothAppearances() async throws {

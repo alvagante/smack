@@ -221,7 +221,6 @@ private actor EmptyNetworkHelper: PrivilegedSamplingProviding {
 }
 
 @Test func persistentNettopDeliversMultipleLiveSamplesAndStops() async {
-    guard !Capabilities.isSandboxed else { return }
     let count = Mutex(0)
     let sampler = ProcessNetworkSampler(interval: 1, stream: { interval, receive in
         await ProcessNetworkCollector.stream(interval: interval) { sample in

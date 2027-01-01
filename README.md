@@ -57,7 +57,7 @@ brew install alvagante/tap/smack
 
 Or download `Smack-<version>-macOS-arm64.dmg` from [Releases](../../releases), open it and drag Smack to Applications. Releases are signed and notarized.
 
-Open the panel by hovering over or clicking the notch, or by clicking the menu-bar icon. Quit with ⌘Q. To use Smack as a regular resizable window with a Dock icon, set Settings > General > Window style to Standard Window.
+Open the panel by hovering over or clicking the notch, or by clicking the menu-bar icon. Quit with ⌘Q. To use Smack as a regular resizable window with a Dock icon, set App settings > General > Window style to Standard Window.
 
 ## Update
 

@@ -4,7 +4,6 @@ import Foundation
 import Testing
 @testable import Smack
 
-#if !SMACK_APP_STORE
 @Test func nativeMenuBarNormalizesLightDarkShadedAndTransparentCaptures() throws {
     for background in [0.0, 0.4, 1.0, -1.0] {
         let context = try #require(CGContext(data: nil, width: 12, height: 12, bitsPerComponent: 8,
@@ -222,4 +221,3 @@ private func menuBarWindow(
         isOnScreen: onScreen
     )
 }
-#endif

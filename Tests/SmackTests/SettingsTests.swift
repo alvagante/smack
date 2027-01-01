@@ -14,7 +14,7 @@ import Synchronization
     let decoded = try JSONDecoder().decode(CollectionSettings.self, from: JSONEncoder().encode(settings))
     #expect(decoded == settings)
     settings.security.persistencePollInterval = 1; settings.validate()
-    #expect(settings.security.persistencePollInterval == (Capabilities.supportsPersistenceWatching ? 3600 : nil))
+    #expect(settings.security.persistencePollInterval == 3600)
 }
 
 @Test func validationClampsCustomIntervalsAndRetention() {
@@ -29,11 +29,7 @@ import Synchronization
     #expect(settings.panel.hoverDelay == 0)
     #expect(settings.sampling.backgroundSystemInterval == 1)
     #expect(settings.sampling.backgroundProcessInterval == 86_400)
-#if SMACK_APP_STORE
-    #expect(settings.sampling.backgroundInventoryInterval == nil)
-#else
     #expect(settings.sampling.backgroundInventoryInterval == 10)
-#endif
     #expect(settings.history.retentionDays == 1)
     #expect(settings.history.historyStorageLimitMB == 25)
 }
@@ -190,11 +186,7 @@ import Synchronization
     let store = SettingsStore(defaults: defaults, legacyDefaults: nil)
     store.update { $0.panel.showMenuBarItems = true }
 
-#if SMACK_APP_STORE
-    #expect(SettingsStore(defaults: defaults, legacyDefaults: nil).settings.panel.showMenuBarItems == false)
-#else
     #expect(SettingsStore(defaults: defaults, legacyDefaults: nil).settings.panel.showMenuBarItems == true)
-#endif
 }
 
 @Test func panelSoundDefaultsToMuteAndPersists() throws {
@@ -569,7 +561,7 @@ final class SpyUserDefaults: UserDefaults {
     let json = #"{"sampling":{"liveRefreshSeconds":2},"security":{"watchPersistence":false},"activity":"not an object"}"#
     let decoded = try JSONDecoder().decode(CollectionSettings.self, from: Data(json.utf8))
     #expect(decoded.sampling.liveRefreshSeconds == 2)
-    #expect(decoded.sampling.backgroundSystemInterval == 5, "a key missing from a group defaults")
+    #expect(decoded.sampling.backgroundSystemInterval == 30, "a key missing from a group defaults")
     #expect(decoded.security.postureCheckInterval == SecuritySettings().postureCheckInterval)
     #expect(!decoded.security.watchPersistence)
     #expect(decoded.panel == PanelSettings() && decoded.activity == ActivitySettings())

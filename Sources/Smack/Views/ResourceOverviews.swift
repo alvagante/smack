@@ -286,32 +286,6 @@ struct DiskDevicesCard: View {
     }
 }
 
-struct VolumesCard: View {
-    let volumes: [VolumeSample]
-
-    var body: some View {
-        MetricCard(title: "Volumes", systemImage: "externaldrive") {
-            if volumes.isEmpty {
-                Text("No volumes reported").font(.caption).foregroundStyle(.secondary)
-            } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(volumes.prefix(4)) { volume in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(volume.name).font(.caption.weight(.semibold)).lineLimit(1)
-                                Spacer(minLength: 6)
-                                Text("\(Formatting.bytes(volume.availableBytes)) free").font(.caption2).foregroundStyle(.secondary).monospacedDigit()
-                            }
-                            ProgressView(value: Double(volume.usedBytes), total: Double(max(volume.totalBytes, 1)))
-                                .tint(Double(volume.availableBytes) < Double(volume.totalBytes) * 0.1 ? .red : .orange)
-                        }
-                        .help("\(volume.mountPath): \(Formatting.bytes(volume.usedBytes)) used of \(Formatting.bytes(volume.totalBytes))")
-                    }
-                }
-            }
-        }
-    }
-}
 // MARK: GPU
 
 enum GPUReadings {

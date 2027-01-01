@@ -58,7 +58,7 @@ struct ProvenanceSection: View {
         var facts = [
             DetailFact(title: "Origin", value: provenance.origin.title, systemImage: originSymbol(provenance.origin), tone: .blue),
             DetailFact(title: "Launchd job",
-                       value: Capabilities.supportsStartupItems ? provenance.launchdLabel ?? "None matched" : "Unavailable in App Store build",
+                       value: provenance.launchdLabel ?? "None matched",
                        systemImage: "gearshape.2", tone: provenance.launchdLabel == nil ? nil : .indigo, monospaced: provenance.launchdLabel != nil),
             DetailFact(title: "Architecture", value: architecture(provenance), systemImage: "cpu",
                        tone: provenance.isTranslated == true ? .orange : .teal,
@@ -174,7 +174,7 @@ struct ProvenanceSection: View {
 
     @ViewBuilder
     private var gatekeeper: some View {
-        if Capabilities.supportsGatekeeperCheck, let path = process.executablePath {
+        if let path = process.executablePath {
             HStack {
                 Button("Check with Gatekeeper") { inspection.checkGatekeeper(path: path) }
                     .disabled(inspection.gatekeeperRunning)

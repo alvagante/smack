@@ -28,7 +28,6 @@ import Synchronization
     #expect(try ControlSocket.address(String(repeating: "x", count: 103)).sun_family == sa_family_t(AF_UNIX))
 }
 
-#if !SMACK_APP_STORE
 // Socket clients must not occupy the cooperative workers needed by server handlers.
 private func controlBlocking<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
     try await withCheckedThrowingContinuation { continuation in
@@ -109,7 +108,6 @@ private func controlTemporaryPath() throws -> String {
     #expect(throws: (any Error).self) { try ControlServer(paths: [linkPath]) { _ in ControlResponse() } }
     #expect(try String(contentsOfFile: path, encoding: .utf8) == "keep")
 }
-#endif
 
 @Test func firstCPUSampleHasNoUsageAndLaterOnesDo() throws {
     let collector = SystemCollector()
@@ -243,7 +241,6 @@ private func controlTemporaryPath() throws -> String {
     do { _ = try await iterator.next(); Issue.record("Expected bounded follow overflow") }
     catch { #expect(error as? ControlError == .slowConsumer) }
 
-#if !SMACK_APP_STORE
     let path = try controlTemporaryPath()
     let server = try ControlServer(paths: [path],
         stream: { request in await AutomationSnapshot.follow(request) }) { request in
@@ -291,11 +288,9 @@ private func controlTemporaryPath() throws -> String {
     }
     #expect(AutomationSnapshot.followerCount == 0)
     #expect(server.activeClientCount == 0)
-#endif
 
 }
 
-#if !SMACK_APP_STORE
 @Test func controlServerFragmentationStaleRestartAndTeardown() async throws {
     let path = try controlTemporaryPath()
     // Bind without listen and close: exercises the actual ECONNREFUSED recovery branch.
@@ -334,9 +329,7 @@ private func controlTemporaryPath() throws -> String {
     #expect(throws: (any Error).self) { try ControlServer(paths: [path]) { _ in ControlResponse() } }
     #expect(chmod(root, 0o700) == 0)
 }
-#endif
 
-#if !SMACK_APP_STORE
 @Test(.enabled(if: geteuid() == 0, "Requires root to create a real foreign-UID peer"))
 func controlServerRejectsForeignUIDAfterConnect() async throws {
     let path = try controlTemporaryPath()
@@ -366,10 +359,8 @@ func controlServerRejectsForeignUIDAfterConnect() async throws {
         #expect(process.terminationStatus == 0)
     }.value
 }
-#endif
 
 
-#if !SMACK_APP_STORE
 @Test func controlServerPipeliningOversizedResponseAndStreaming() async throws {
     let path = try controlTemporaryPath()
     let server = try ControlServer(paths: [path], stream: { _ in
@@ -439,9 +430,7 @@ func controlServerRejectsForeignUIDAfterConnect() async throws {
         #expect(elapsed >= 4.5 && elapsed < 30)
     }
 }
-#endif
 
-#if !SMACK_APP_STORE
 @MainActor @Test func controlSocketSettingsApplyWithoutRestart() async throws {
     let path = try controlTemporaryPath()
     let defaults = try #require(UserDefaults(suiteName: "ControlLifecycle-" + UUID().uuidString))
@@ -572,9 +561,7 @@ func controlConcurrentAncestorExchangeStress() async throws {
     #expect(try reader.next(from: fd).error == nil)
     print("ancestor stress: 2048 exchanges, 128 listener attempts, \(successes) racing round trips")
 }
-#endif
 
-#if !SMACK_APP_STORE
 @Test(.enabled(if: geteuid() == 0, "Requires root to create a real foreign-UID server"))
 func controlClientRejectsForeignUIDServer() async throws {
     let path = try controlTemporaryPath()
@@ -614,9 +601,7 @@ func controlClientRejectsForeignUIDServer() async throws {
         #expect(process.terminationStatus == 0)
     }.value
 }
-#endif
 
-#if !SMACK_APP_STORE
 @MainActor @Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_FOLLOW_LOAD"] == "1", "Isolated production follow load"))
 func controlProductionFollowUnderLoad() async throws {
     let root = try obsTemporaryDirectory()
@@ -693,9 +678,7 @@ private final class FollowProgress: Sendable {
     var minimum: Int { counts.withLock { $0.min()! } }
     func set(_ index: Int, _ value: Int) { counts.withLock { $0[index] = value } }
 }
-#endif
 
-#if !SMACK_APP_STORE
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_SOCKET_IDLE"] == "1", "Production listener idle thread measurement"))
 func controlProductionIdleThreads() async throws {
     func threads() -> Int32 {
@@ -720,9 +703,7 @@ func controlProductionIdleThreads() async throws {
     #expect(server.activeClientCount == 0)
     print("socket idle: beforeThreads=\(before) duringThreads=\(during) cpuSeconds=\(cpu()-startCPU) wall=\(start.duration(to: .now))")
 }
-#endif
 
-#if !SMACK_APP_STORE
 @Test(.enabled(if: ProcessInfo.processInfo.environment["SMACK_LINK_STRESS"] == "1", "Concurrent directory/symlink ancestor exchange"))
 func controlConcurrentSymlinkAncestorExchangeStress() async throws {
     let root = (try controlTemporaryPath() as NSString).deletingLastPathComponent
@@ -760,7 +741,6 @@ func controlConcurrentSymlinkAncestorExchangeStress() async throws {
     #expect(try reader.next(from: fd).error == nil)
     print("symlink stress: 8192 exchanges, 512 listener attempts, \(started) started, target mode and sentinel unchanged, final round trip passed")
 }
-#endif
 
 @MainActor @Test func controlQueriesFilterSortAndRejectBadInput() async throws {
     let root = try obsTemporaryDirectory()
@@ -793,12 +773,10 @@ func controlConcurrentSymlinkAncestorExchangeStress() async throws {
     #expect(AutomationSnapshot.response(oneApp).records.isEmpty)
     #expect(AutomationSnapshot.response(ControlRequest(op: "apps")).records.map(\.title) == ["App"])
 
-#if !SMACK_APP_STORE
     store.receive(NetworkPortSnapshot(timestamp: Date(), ports: [obsPort(pid: 10, port: 80), obsPort(pid: 11, port: 443, fd: 4)], connections: []))
     var onePort = ControlRequest(op: "ports")
     onePort.port = 443
     #expect(AutomationSnapshot.response(onePort).records.map { $0.fields["pid"] } == ["11"])
-#endif
 
     var badKind = ControlRequest(op: "events")
     badKind.kinds = ["notAKind"]

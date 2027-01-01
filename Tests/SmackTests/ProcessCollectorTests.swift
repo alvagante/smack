@@ -94,9 +94,9 @@ import Testing
 
 @Test func pathCacheHoldsOnlyLiveProcessesAndKeepsTheirPaths() {
     var cache = ProcessPathCache()
-    let first = ProcessSampling.records(restrictUsageToCurrentProcess: true, pathCache: &cache)
+    let first = ProcessSampling.records(pathCache: &cache)
     #expect(cache.count == first.count)
-    let second = ProcessSampling.records(restrictUsageToCurrentProcess: true, pathCache: &cache)
+    let second = ProcessSampling.records(pathCache: &cache)
     #expect(cache.count == second.count)
     let path = { (records: [ProcessRecord]) in records.first { $0.pid == getpid() }?.executablePath }
     #expect(path(second) != nil)
@@ -172,15 +172,6 @@ import Testing
 @Test func processSamplingIncludesTheCurrentProcess() {
     let records = ProcessSampling.records()
     #expect(records.contains { $0.pid == getpid() })
-}
-
-@Test func restrictedProcessSamplingSkipsUsageForOtherProcesses() {
-    let records = ProcessSampling.records(restrictUsageToCurrentProcess: true)
-    #expect(records.contains { $0.pid == getpid() })
-    #expect(records.allSatisfy { $0.pid == getpid() || ($0.bytesRead == 0 && $0.bytesWritten == 0 && $0.energyNanojoules == nil) })
-    // Memory falls back to resident size rather than zero.
-    #expect(records.contains { $0.pid != getpid() && $0.physicalFootprint > 0 })
-    #expect(ProcessSampling.allProcessIdentifiers(preferSysctl: true).contains(getpid()))
 }
 
 private func makeProcess(pid: Int32, path: String) -> ProcessMetrics {

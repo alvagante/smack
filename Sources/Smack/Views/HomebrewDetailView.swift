@@ -40,11 +40,6 @@ struct HomebrewSummaryTile: View {
     }
 }
 
-enum BrewSection: String, CaseIterable, Sendable {
-    case installed = "Installed", updates = "Updates", unused = "Not used lately"
-    case services = "Services", cleanup = "Clean up", discover = "Find packages"
-}
-
 struct HomebrewDetailView: View {
     @ObservedObject var model: HomebrewMonitor
     @State private var section = BrewSection.installed
@@ -171,7 +166,7 @@ struct HomebrewDetailView: View {
                 Text(query.isEmpty ? (section == .updates ? "All packages are up to date." : "No installed packages.") : "No matching packages.")
                     .foregroundStyle(.secondary)
             } else {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 8) {
                     ForEach(packages) { package in packageRow(package, installed: true); Divider() }
                 }
             }
@@ -240,39 +235,46 @@ struct HomebrewDetailView: View {
     private func packageRow(_ package: BrewPackage, installed: Bool) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: package.kind == .formula ? "terminal" : "app").foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(package.name).font(.headline)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(package.name).font(.headline)
+                    Text(package.kind.label + (installed && !package.installedVersion.isEmpty ? " · \(package.installedVersion)" : "") + (package.pinned ? " · Pinned" : ""))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if package.fullName != package.name {
                     Text(package.fullName).font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
                 if !package.description.isEmpty { Text(package.description).font(.caption).foregroundStyle(.secondary) }
-                Text(package.kind.label + (installed && !package.installedVersion.isEmpty ? " · \(package.installedVersion)" : "") + (package.pinned ? " · Pinned" : ""))
-                    .font(.caption).foregroundStyle(.secondary)
                 if let available = package.availableVersion {
                     Text("\(package.installedVersion) → \(available)").font(.callout.monospaced()).foregroundStyle(.orange)
                 }
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 8) {
-                HStack {
+            HStack(spacing: 8) {
+                if !installed {
+                    Button("Install…") {
+                        pending = BrewOperation(title: "Install \(package.name)?", arguments: package.arguments("install"))
+                    }
+                } else if package.isOutdated, BrewPackageAction.upgrade.isAvailable(for: package) {
+                    Button(BrewPackageAction.upgrade.title + "…") { pending = BrewPackageAction.upgrade.operation(for: package) }
+                }
+                Menu {
                     Button("Details", systemImage: "info.circle") { inspectionRead = .info; inspectedPackage = package }
                     if installed {
                         Button("Files", systemImage: "folder") { inspectionRead = .files; inspectedPackage = package }
-                    } else {
-                        Button("Install…") {
-                            pending = BrewOperation(title: "Install \(package.name)?", arguments: package.arguments("install"))
-                        }
-                    }
-                }
-                if installed {
-                    HStack {
+                        Divider()
                         ForEach([BrewPackageAction.upgrade, .reinstall, .pin, .unpin, .uninstall].filter { $0.isAvailable(for: package) }, id: \.self) { action in
                             Button(action.title + "…", role: action == .uninstall ? .destructive : nil) {
                                 pending = action.operation(for: package)
                             }
                         }
                     }
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
+                .menuIndicator(.hidden)
+                .help("Details and actions for \(package.name)")
+                .accessibilityLabel("Actions for \(package.name)")
             }
             .disabled(blocked)
             .buttonStyle(.bordered)

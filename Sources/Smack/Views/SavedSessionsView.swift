@@ -10,6 +10,7 @@ struct SavedSessionsView: View {
     @State private var hovered: String?
     @State private var sort: SavedSessionSort = .activity
     @State private var ascending = false
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     private var transcripts: Bool { store.settingsStore.settings.devTools.readSessionTranscripts }
 
@@ -17,12 +18,14 @@ struct SavedSessionsView: View {
         Group {
             if !transcripts {
                 ContentUnavailableView("Session transcripts are off", systemImage: "eye.slash",
-                    description: Text("Turn on Read session transcripts in Settings › AI Agents to browse saved sessions."))
+                    description: Text("Turn on Read session transcripts in AI agents › Settings to browse saved sessions."))
             } else if let item = history.result.items.first(where: { $0.id == selected }) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Button { selected = nil } label: {
-                        Label("Saved Sessions", systemImage: "chevron.left")
-                    }.buttonStyle(.link).padding(.horizontal, MonitorStyle.inset).padding(.top, 8)
+                    if !expanded.wrappedValue {
+                        Button { selected = nil } label: {
+                            Label("Saved Sessions", systemImage: "chevron.left")
+                        }.buttonStyle(.link).padding(.horizontal, MonitorStyle.inset).padding(.top, 8)
+                    }
                     PastSessionDetail(transcript: item, store: store) { index in
                         history.record(index, for: item.id)
                     }.id(item.id)

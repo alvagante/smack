@@ -23,7 +23,7 @@ private func process(_ pid: Int32, cpu: Double, memory: UInt64) -> ProcessMetric
 
 @Test func storageSettingsDefaultAndClamp() throws {
     var settings = CollectionSettings()
-    #expect(settings.history.recordProcessHistory && settings.history.processHistoryTopCount == 0 && settings.history.processMinuteRetentionDays == 7)
+    #expect(settings.history.recordProcessHistory && settings.history.processHistoryTopCount == 20 && settings.history.processMinuteRetentionDays == 7)
     settings.history.processHistoryTopCount = 99_999
     settings.history.processMinuteRetentionDays = 0
     settings.validate()

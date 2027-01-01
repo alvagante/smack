@@ -1,7 +1,5 @@
 import Foundation
-#if !SMACK_APP_STORE
 import IOKit.pwr_mgt
-#endif
 
 /// A claim one process holds against system or display sleep.
 struct PowerAssertion: Equatable, Sendable {
@@ -58,16 +56,12 @@ enum PowerAssertions {
 
 struct SystemPowerAssertionReader: PowerAssertionReading {
     func read() -> [PowerAssertionGroup]? {
-#if SMACK_APP_STORE
-        return nil
-#else
         var raw: Unmanaged<CFDictionary>?
         guard IOPMCopyAssertionsByProcess(&raw) == kIOReturnSuccess else { return nil }
         // No dictionary at all means no assertions.
         guard let dictionary = raw?.takeRetainedValue() else { return [] }
         guard let byProcess = dictionary as? [NSNumber: [[String: Any]]] else { return nil }
         return PowerAssertions.groups(Dictionary(byProcess.map { ($0.key.int32Value, $0.value) }, uniquingKeysWith: +))
-#endif
     }
 }
 

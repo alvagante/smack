@@ -210,7 +210,6 @@ private struct FixtureBaselineCollector: BaselineSectionCollector {
     #expect(DeepLinkParser.parse(URL(string: "smack://baseline")!).route == .baseline)
 }
 
-#if !SMACK_APP_STORE
 @Test func baselineCLIReturnsDriftAndErrorCodes() async throws {
     let root = URL(fileURLWithPath: "/tmp/smack-bcli-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -258,7 +257,6 @@ private struct FixtureBaselineCollector: BaselineSectionCollector {
     let status = await CommandRunner.run(executable.path, ["status", "--format", "facts", "--socket", socket], timeout: 3, outputLimit: 65_536)
     #expect(status.status == 2)
 }
-#endif
 
 @Test func baselineLiveCaptureBudget() async throws {
     guard ProcessInfo.processInfo.environment["SMACK_BASELINE_LIVE"] == "1" else { return }
@@ -470,4 +468,12 @@ private struct DuplicateBaselineCollector: BaselineSectionCollector {
         if alive { try await Task.sleep(for: .milliseconds(50)) }
     }
     #expect(!alive)
+}
+
+/// The Info.plist version is what Summary, About and the CLI show; a baseline must name the same build.
+@Test func baselinesNameTheBundleVersion() throws {
+    let plist = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appendingPathComponent("../../Sources/Smack/Resources/Info.plist").standardizedFileURL
+    let info = try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as? [String: Any])
+    #expect(BaselineDocument().generator["version"] == info["CFBundleShortVersionString"] as? String)
 }

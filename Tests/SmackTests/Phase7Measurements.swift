@@ -116,7 +116,6 @@ func phase7SystemRuleAllocationProfile() async throws {
 
 // MARK: Posture child cost
 
-#if !SMACK_APP_STORE
 @Test(.enabled(if: selected("posture")))
 func phase7PostureCollectionCost() async throws {
     var runs = [[String: Any]]()
@@ -132,7 +131,6 @@ func phase7PostureCollectionCost() async throws {
     }
     emit("posture-collection", ["runs": runs])
 }
-#endif
 
 // MARK: Production watcher
 
@@ -140,7 +138,6 @@ private final class Counter: Sendable {
     let paths = Atomic<Int>(0), scans = Atomic<Int>(0)
 }
 
-#if !SMACK_APP_STORE
 /// Idle cost of the production PersistenceWatcher on the real watched roots. Home-directory activity
 /// outside the persistence paths still reaches the callback, so the path count is recorded beside CPU.
 @MainActor @Test(.enabled(if: selected("idle")))
@@ -311,4 +308,3 @@ func phase7RealDroppedEventRecovery() async throws {
         "kernel_dropped": flags & UInt32(kFSEventStreamEventFlagKernelDropped) != 0,
         "rescans_after_flood": state.withLock { $0.scans } - scansBefore, "sentinel_recovered": state.withLock { $0.recovered }])
 }
-#endif

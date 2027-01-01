@@ -96,22 +96,6 @@ import Testing
     #expect(ports.ports.first?.userName == "root")
 }
 
-@Test func capabilitiesDescribeTheCurrentDistributionFlavor() {
-#if SMACK_APP_STORE
-    #expect(Capabilities.flavor == .appStore)
-    #expect(Capabilities.isSandboxed)
-    #expect(!Capabilities.supportsPrivilegedSampling)
-    #expect(!Capabilities.supportsNativeMenuBarIcons)
-    #expect(!Capabilities.supportsNetworkPortInspection)
-#else
-    #expect(Capabilities.flavor == .direct)
-    #expect(!Capabilities.isSandboxed)
-    #expect(Capabilities.supportsPrivilegedSampling)
-    #expect(Capabilities.supportsNativeMenuBarIcons)
-    #expect(Capabilities.supportsNetworkPortInspection)
-#endif
-}
-
 @Test func helperModeFollowsTheSigningIdentity() {
     #expect(PrivilegedHelperMode(identity: .team("ABCDE12345")) == .serviceManagement)
     #expect(PrivilegedHelperMode(identity: .certificate("AA")) == .legacyInstall)
@@ -133,13 +117,11 @@ import Testing
     #expect(PrivilegedHelperState.legacy(installed: true, current: false, responding: true) == .running(updateAvailable: true))
 }
 
-#if !SMACK_APP_STORE
 @Test func helperScriptResultRecognisesCancellation() {
     #expect(LegacyHelperInstaller.result(status: 0, message: "") == .completed)
     #expect(LegacyHelperInstaller.result(status: 1, message: "execution error: User canceled. (-128)") == .cancelled)
     #expect(LegacyHelperInstaller.result(status: 1, message: "error: run with sudo") == .failed("error: run with sudo"))
 }
-#endif
 
 private final class StubPrivilegedSampler: PrivilegedSamplingProviding, @unchecked Sendable {
     var payload: ProcessSnapshotPayload?
@@ -170,9 +152,7 @@ private final class StubPrivilegedSampler: PrivilegedSamplingProviding, @uncheck
     #expect(controller.statusDescription.contains("ad-hoc signed"))
     await controller.install()
     #expect(controller.state == .unsupported)
-#if !SMACK_APP_STORE
     #expect(controller.errorMessage == "Superuser sampling needs a signed build. Ad-hoc builds cannot run the helper.")
-#endif
     #expect(await controller.captureFileActivity(identity: ProcessIdentity(pid: 1, startTime: .distantPast)) == nil)
     #expect(await controller.queryUnifiedLog(window: DateInterval(start: .distantPast, duration: 60)) == nil)
 }

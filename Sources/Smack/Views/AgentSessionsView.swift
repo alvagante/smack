@@ -10,6 +10,7 @@ struct AgentSessionsView: View {
     let scope: [AgentSession]?
     @State private var selectedID: String?
     @State private var summaries: [String: SessionMetricSummary] = [:]
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     init(live: AgentSessionsModel, store: MonitorStore,
          selectedID: String? = nil, scope: [AgentSession]? = nil) {
@@ -39,7 +40,7 @@ struct AgentSessionsView: View {
         let highlighted = selected?.id
         if selected != nil {
             HStack(spacing: 0) {
-                if showsList {
+                if showsList && !expanded.wrappedValue {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
                             if !list.live.isEmpty {
@@ -101,7 +102,7 @@ private struct SessionUptime: View {
         if let ended = session.endedAt {
             Text(Formatting.duration(ended.timeIntervalSince(session.startedAt)))
         } else {
-            Text(session.startedAt, style: .timer)
+            TickingDate(date: session.startedAt, style: .timer)
         }
     }
 }
@@ -149,7 +150,7 @@ struct AgentSessionCard: View {
                 Sparkline(series: [SparklineSeries(values: points.map(\.cpu), color: .blue)], minHeight: 20, maxHeight: 20)
                 Text(summary).font(.caption2).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
             }
-            SessionMetricsBar(summary: metrics ?? SessionMetricSummary(index: TranscriptIndex(), session: session), compact: true)
+            SessionMetricsBar(summary: metrics ?? SessionMetricSummary(index: TranscriptIndex(), session: session), compact: true, showsDuration: false)
         }.padding(.vertical, 4)
     }
 
@@ -172,6 +173,7 @@ struct AgentSessionDetail: View {
     @State private var commandLine: String?
     @State private var commandLimit = Self.commandPage
     @AppStorage(AgentSessionTab.storageKey) private var tab = AgentSessionTab.details
+    @Environment(\.sessionTimelineExpanded) private var expanded
 
     private static let commandPage = 25
     private var networkOn: Bool { store.settingsStore.settings.sampling.processNetworkRateEnabled }
@@ -180,7 +182,7 @@ struct AgentSessionDetail: View {
         Group {
             if tab == .timeline {
                 VStack(alignment: .leading, spacing: MonitorStyle.spacing) {
-                    header
+                    if !expanded.wrappedValue { header }
                     SessionTimelineView(session: session, points: points,
                                         transcripts: store.settingsStore.settings.devTools.readsTranscripts(of: session.agentID),
                                         interval: store.settingsStore.settings.sampling.liveRefreshSeconds,
@@ -234,16 +236,27 @@ struct AgentSessionDetail: View {
                     ToolbarIconButton(title: "Open process", systemImage: "arrow.up.forward.square", color: .blue) { store.route = .process(root.id) }
                 }
             }
-            ResourceStatsRow(headline: max(0, session.totals.cpu).formatted(.number.precision(.fractionLength(1))), unit: "% CPU", stats: [
-                ResourceStat(title: "Memory", systemImage: "memorychip", value: Formatting.bytes(session.totals.memory)),
-                ResourceStat(title: "Disk", systemImage: "internaldrive", value: Formatting.rate(session.totals.diskRead + session.totals.diskWrite)),
-                ResourceStat(title: "Network", systemImage: "network", value: networkValue(session.totals.networkReceive.map { $0 + (session.totals.networkSend ?? 0) })),
-                ResourceStat(title: "Uptime", systemImage: "clock", value: Formatting.duration((session.endedAt ?? Date()).timeIntervalSince(session.startedAt))),
-                ResourceStat(title: "PID", systemImage: "number", value: String(session.root.pid))
-            ], headlineWidth: 110)
-            Text("\(session.endedAt == nil ? "So far" : "Total") (estimate): \(session.footprint.observedSeconds > 0 ? session.footprint.summary : "Unavailable")")
+            let uptime = ResourceStat(title: "Uptime", systemImage: "clock", value: Formatting.duration((session.endedAt ?? Date()).timeIntervalSince(session.startedAt)))
+            let pid = ResourceStat(title: "PID", systemImage: "number", value: String(session.root.pid))
+            if tab == .timeline {
+                // The timeline needs the height; Details has the figures.
+                EmptyView()
+            } else if session.endedAt == nil {
+                // The charts right below carry the live figures.
+                ResourceStatsRow(stats: [uptime, pid])
+            } else {
+                ResourceStatsRow(headline: max(0, session.totals.cpu).formatted(.number.precision(.fractionLength(1))), unit: "% CPU", stats: [
+                    ResourceStat(title: "Memory", systemImage: "memorychip", value: Formatting.bytes(session.totals.memory)),
+                    ResourceStat(title: "Disk", systemImage: "internaldrive", value: Formatting.rate(session.totals.diskRead + session.totals.diskWrite)),
+                    ResourceStat(title: "Network", systemImage: "network", value: networkValue(session.totals.networkReceive.map { $0 + (session.totals.networkSend ?? 0) })),
+                    uptime, pid
+                ], headlineWidth: 110)
+            }
+            if tab != .timeline {
+                Text("\(session.endedAt == nil ? "So far" : "Total") (estimate): \(session.footprint.observedSeconds > 0 ? session.footprint.summary : "Unavailable")")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .help("Added up from process samples. Processes that live between two samples are missed, and time Smack did not sample, such as sleep or with background process sampling off, is not counted. Includes nested sessions, so do not add a nested session to its parent.")
+            }
         }
     }
 

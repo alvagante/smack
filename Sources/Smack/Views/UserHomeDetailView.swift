@@ -5,9 +5,7 @@ struct UserHomeSummaryTile: View {
     var open: () -> Void
 
     var body: some View {
-        if !Capabilities.isSandboxed {
-            SummaryTile(route: .userHome, headline: "Browse", caption: "Settings, dotfiles and configurations", open: open)
-        }
+        SummaryTile(route: .userHome, headline: "Browse", caption: "Settings, dotfiles and configurations", open: open)
     }
 }
 
@@ -94,7 +92,6 @@ struct UserHomeDetailView: View {
         }
         .background(MonitorStyle.page)
         .task(id: "\(category.id):\(directory.path):\(refreshID)") {
-            guard !Capabilities.isSandboxed else { return }
             selected = nil
             await model.load(category: category, directory: directory)
         }

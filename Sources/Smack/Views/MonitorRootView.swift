@@ -7,6 +7,7 @@ struct MonitorRootView: View {
     @ObservedObject var nativeMenuBarStore: NativeMenuBarStore
     @ObservedObject var settingsStore: SettingsStore
     @ObservedObject var titleBarLayout: TitleBarLayout
+    @State private var sessionTimelineExpanded = false
     var onClose: () -> Void
     /// Closure invoked when the user chooses Quit from the title bar controls.
     var onQuit: () -> Void = { _ = NSApplication.shared.sendAction(#selector(AppDelegate.requestQuit(_:)), to: nil, from: nil) }
@@ -37,7 +38,7 @@ struct MonitorRootView: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in if titleBarLayout.sidebarWidth != width { titleBarLayout.sidebarWidth = width } }
                 }
                 VStack(spacing: 0) {
-                    if Capabilities.supportsNativeMenuBarIcons, settingsStore.settings.panel.showTopBarIcons {
+                    if settingsStore.settings.panel.showTopBarIcons {
                         HStack {
                             Spacer(minLength: 0)
                             NativeMenuBarView(menuBarStore: nativeMenuBarStore, settingsStore: settingsStore)
@@ -64,6 +65,7 @@ struct MonitorRootView: View {
         .alert("Smack", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
             Button("OK") { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
+        .modifier(OnScreenEnvironment(visibility: store.panelVisibility))
     }
 
     private var pageContent: some View {
@@ -110,19 +112,27 @@ struct MonitorRootView: View {
                 case .baseline: BaselineView(store: store, model: store.baselines)
                 case .security:
                     SecurityView(store: store)
-                case .unavailable(let message):
-                    ContentUnavailableView(message, systemImage: "lock")
                 }
             }
             // Top-aligned and clipped so an oversized route never pushes the navigation header out of view.
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
+            .environment(\.pageSettings, store.pageSettings)
+            .environment(\.pageTabRoute, Binding(get: { store.route }, set: { store.selectTab($0) }))
+            .environment(\.sessionTimelineExpanded, $sessionTimelineExpanded)
+            .onChange(of: store.route) { sessionTimelineExpanded = false }
+            .overlay {
+                if let pane = store.route.settingsPane {
+                    PageSettingsPanel(store: store, pane: pane, state: store.pageSettings)
+                }
+            }
         }
     }
 
     func titleBarControls(layout: TitleBarLayout, onWidthChange: @escaping (CGFloat) -> Void) -> some View {
         MonitorTitleBarControls(store: store, settingsStore: settingsStore, layout: layout,
                                 onClose: onClose, onQuit: onQuit, onWidthChange: onWidthChange)
+            .modifier(OnScreenEnvironment(visibility: store.panelVisibility))
     }
 }
 
@@ -151,6 +161,7 @@ private struct MonitorTitleBarControls: View {
     @ObservedObject var settingsStore: SettingsStore
     @ObservedObject var layout: TitleBarLayout
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isOnScreen) private var isOnScreen
     @StateObject private var exitControlsState = ExitControlsState()
     let onClose: () -> Void
     let onQuit: () -> Void
@@ -173,7 +184,7 @@ private struct MonitorTitleBarControls: View {
                     .help("Previous page")
                     .accessibilityLabel("Previous page")
                 }
-                Text(store.route.title).font(.title3.bold()).lineLimit(1)
+                Text(store.route.pageTitle).font(.title3.bold()).lineLimit(1)
                 if let subject = store.routeSubject {
                     Image(systemName: "chevron.right").font(.callout.weight(.semibold)).foregroundStyle(.tertiary).padding(.horizontal, 6)
                     Text(subject).font(.title3.bold()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -228,7 +239,7 @@ private struct MonitorTitleBarControls: View {
     }
 
     @ViewBuilder private func info(shedding: Int) -> some View {
-        if shedding < 2, options.showSponsor && Capabilities.flavor == .direct {
+        if shedding < 2, options.showSponsor {
             Button { NSWorkspace.shared.open(TitleBarSettings.sponsorURL) } label: {
                 Label { Text("Sponsor") } icon: { Image(systemName: "heart.fill").foregroundStyle(.pink) }
             }
@@ -263,10 +274,10 @@ private struct MonitorTitleBarControls: View {
         }
         if options.showClock {
             Group {
-                if options.clockShowsSeconds {
-                    SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { context in clock(context.date) }
-                } else {
-                    SwiftUI.TimelineView(.everyMinute) { context in clock(context.date) }
+                switch options.clockRefresh(isOnScreen: isOnScreen) {
+                case .everySecond: SwiftUI.TimelineView(.periodic(from: .now, by: 1)) { context in clock(context.date) }
+                case .everyMinute: SwiftUI.TimelineView(.everyMinute) { context in clock(context.date) }
+                case .paused: clock(Date())
                 }
             }
         }

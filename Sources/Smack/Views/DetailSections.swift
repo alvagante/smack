@@ -13,6 +13,19 @@ struct DetailSectionGroup<ID: Hashable>: Identifiable {
     var id: String { title }
     let title: String
     let sections: [DetailSection<ID>]
+
+    /// The sections listed in the sidebar: all of them, or only the selected one while the group is closed.
+    /// The untitled first group never closes.
+    func visibleSections(closed: Set<String>, selection: ID) -> [DetailSection<ID>] {
+        title.isEmpty || !closed.contains(title) ? sections : sections.filter { $0.id == selection }
+    }
+}
+
+/// The groups both Detail Pages about running code use, each answering one question.
+enum DetailGroup {
+    static let inUse = "In use now"
+    static let origin = "Origin and security"
+    static let diagnose = "Diagnose"
 }
 
 /// The second sidebar of a Detail Page, beside the panel sidebar. Compact draws icons only, for a narrow panel.
@@ -23,6 +36,8 @@ struct DetailSectionSidebar<ID: Hashable>: View {
     let groups: [DetailSectionGroup<ID>]
     @Binding var selection: ID
     var compact = false
+    /// Titles of the closed groups, one per line; shared by every Detail Page.
+    @AppStorage("detail.closedGroups") private var closedGroups = ""
 
     var body: some View {
         ScrollView {
@@ -31,15 +46,38 @@ struct DetailSectionSidebar<ID: Hashable>: View {
                     if compact {
                         if index > 0 { Divider().padding(.vertical, SidebarStyle.groupSpacing / 2) }
                     } else if !group.title.isEmpty {
-                        SidebarHeader(title: group.title, isFirst: index == 0)
+                        header(group, isFirst: index == 0)
                     }
-                    ForEach(group.sections) { row($0) }
+                    ForEach(compact ? group.sections : group.visibleSections(closed: closed, selection: selection)) { row($0) }
                 }
             }
             .padding(SidebarStyle.padding)
         }
         .frame(width: compact ? Self.compactWidth : Self.width)
         .accessibilityLabel("Sections")
+    }
+
+    private var closed: Set<String> { Set(closedGroups.split(separator: "\n").map(String.init)) }
+
+    private func header(_ group: DetailSectionGroup<ID>, isFirst: Bool) -> some View {
+        let isOpen = !closed.contains(group.title)
+        return Button {
+            closedGroups = (isOpen ? closed.union([group.title]) : closed.subtracting([group.title])).sorted().joined(separator: "\n")
+        } label: {
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                SidebarHeader(title: group.title, isFirst: isFirst)
+                Spacer(minLength: 0)
+                if !isOpen { Text(group.sections.count.formatted()).font(.caption).foregroundStyle(.secondary) }
+                Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).frame(width: 12)
+            }
+            .padding(.trailing, SidebarStyle.rowInset)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(isOpen ? "Collapse \(group.title)" : "Show " + group.sections.map(\.title).joined(separator: ", "))
+        .accessibilityLabel(group.title)
+        .accessibilityValue(isOpen ? "Expanded" : "Collapsed, \(group.sections.count) sections")
     }
 
     private func row(_ section: DetailSection<ID>) -> some View {
@@ -73,14 +111,19 @@ struct DetailSectionLayout<ID: Hashable, Header: View, Content: View>: View {
     @ViewBuilder var header: Header
     @ViewBuilder var content: Content
     @State private var width: CGFloat = 1_000
+    @Environment(\.sessionTimelineExpanded) private var timelineExpanded
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
-            HStack(alignment: .top, spacing: 0) {
-                DetailSectionSidebar(groups: groups, selection: $selection, compact: width < Self.compactBelow)
+            if !timelineExpanded.wrappedValue {
+                header
                 Divider()
+            }
+            HStack(alignment: .top, spacing: 0) {
+                if !timelineExpanded.wrappedValue {
+                    DetailSectionSidebar(groups: groups, selection: $selection, compact: width < Self.compactBelow)
+                    Divider()
+                }
                 page
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

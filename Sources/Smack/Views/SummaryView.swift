@@ -20,6 +20,12 @@ struct SummaryView: View {
                 SummaryHero(store: store, arranging: $arranging, canReset: hasCustomLayout) {
                     settingsStore.update { $0.panel.summaryLayout.reset() }
                 }
+                if settingsStore.showsLighterRecordingNotice {
+                    LighterRecordingNotice { keepDetailed in
+                        settingsStore.answerLighterRecordingNotice(keepDetailed: keepDetailed)
+                        if keepDetailed { store.settingsChanged() }
+                    }
+                }
                 tiles
             }
             .padding(MonitorStyle.inset)
@@ -57,14 +63,11 @@ struct SummaryView: View {
             .cpu, .memory, .gpu, .network, .applications, .disk, .thermal, .storage
         ]
         if store.system?.battery?.isPresent == true { ids.append(.battery) }
-        if Capabilities.supportsPostureChecks { ids.append(.security) }
-        if Capabilities.supportsNetworkPortInspection { ids.append(.connections) }
-        if Capabilities.supportsStartupItems { ids.append(.startupItems) }
-        ids.append(.activity)
+        ids.append(contentsOf: [.security, .connections, .startupItems, .activity])
         if settings.history.showInsightsDigest { ids.append(.insights) }
-        if !Capabilities.isSandboxed && settings.shows(.devServers) { ids.append(.devServers) }
-        if !Capabilities.isSandboxed && settings.shows(.projects) { ids.append(.projects) }
-        if !Capabilities.isSandboxed { ids.append(.documents) }
+        if settings.shows(.devServers) { ids.append(.devServers) }
+        if settings.shows(.projects) { ids.append(.projects) }
+        ids.append(.documents)
         if settings.shows(.agents) { ids.append(.agents) }
         if settings.shows(.docker) { ids.append(.docker) }
         if settings.shows(.homebrew) { ids.append(.homebrew) }
@@ -289,7 +292,7 @@ struct SummaryView: View {
                            caption: busiest.map { "\($0.name) · \($0.addresses.first ?? "")" } ?? "Received / sent",
                            interactiveVisual: tileSize(.network) == .large, open: { open(.resource(.network)) }) {
             rateChart(upper: points.map(\.receiveRate), lower: points.map(\.sendRate), upperColor: .cyan, lowerColor: .mint,
-                      legend: [("Received", .cyan), ("Sent", .mint)], height: tileSize(.network) == .large ? 64 : 48)
+                      legend: [("Received", .cyan), ("Sent", .mint)], height: tileSize(.network) == .large ? 52 : 48)
             topApplications(.network, tile: .network)
         }
     }
@@ -299,7 +302,7 @@ struct SummaryView: View {
                     headline: store.system.map { "R \(Formatting.rate($0.diskReadRate))   W \(Formatting.rate($0.diskWriteRate))" } ?? "Collecting…",
                     caption: "Read / written", interactiveVisual: tileSize(.disk) == .large, open: { open(.resource(.disk)) }) {
             rateChart(upper: points.map(\.diskReadRate), lower: points.map(\.diskWriteRate), upperColor: .orange, lowerColor: .pink,
-                      legend: [("Read", .orange), ("Written", .pink)], height: tileSize(.disk) == .large ? 64 : 48)
+                      legend: [("Read", .orange), ("Written", .pink)], height: tileSize(.disk) == .large ? 52 : 48)
             topApplications(.disk, tile: .disk)
         }
     }
@@ -494,6 +497,7 @@ private struct SummaryHero: View {
                 .help(arranging
                       ? "Finish arranging Summary Tiles"
                       : "Reorder and resize Summary Tiles; the layout is saved for next time")
+            PageSettingsButton()
         }
     }
 
@@ -566,6 +570,28 @@ private struct SummaryHero: View {
             }
             .help("Up since \(Formatting.dated(boot.formatted(date: .abbreviated, time: .shortened), boot))")
         }
+    }
+}
+
+/// Shown once after an upgrade from 1.4 whose recording Settings were the defaults.
+private struct LighterRecordingNotice: View {
+    let answer: (_ keepDetailed: Bool) -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "leaf.fill").foregroundStyle(.green)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Recording is lighter while Smack is closed").font(.callout.weight(.medium))
+                Text("History now keeps the system every 30 s and the 20 busiest processes every 60 s, instead of every 5 and 10 s for all of them. Starts and exits between two samples are missed, and alerts can come up to a minute later. You can change this in the Settings of CPU and Applications.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button("Keep Detailed History") { answer(true) }
+            Button("OK") { answer(false) }.keyboardShortcut(.defaultAction)
+        }
+        .controlSize(.small)
+        .padding(12)
+        .monitorSurface()
     }
 }
 

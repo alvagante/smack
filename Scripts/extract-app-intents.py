@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 root = Path(__file__).resolve().parent.parent
-binary, output, flavor, configuration = map(str, sys.argv[1:])
-work = root / ".build" / "intent-metadata" / flavor / configuration
+binary, output, configuration = map(str, sys.argv[1:])
+work = root / ".build" / "intent-metadata" / configuration
 work.mkdir(parents=True, exist_ok=True)
 sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip()
 toolchain = Path(subprocess.check_output(["xcrun", "--find", "swiftc"], text=True).strip()).parent.parent
@@ -25,8 +25,6 @@ command += ["-parse-as-library", "-module-name", "Smack", "-target", triple, "-s
             "-I", str(Path(binary).parent), "-I", str(Path(binary).parent / "Modules"),
             "-const-gather-protocols-file", str(protocols), "-emit-const-values-path", str(sidecar),
             "-o", str(work / "Intents.o")]
-if flavor == "app-store":
-    command += ["-D", "SMACK_APP_STORE"]
 subprocess.run(command, check=True)
 (work / "sources").write_text("\n".join(map(str, sources)) + "\n")
 (work / "sidecars").write_text(str(sidecar) + "\n")

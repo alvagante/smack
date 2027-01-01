@@ -72,19 +72,14 @@ struct DevServersView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: MonitorStyle.spacing) {
                     ForEach(servers) { row in
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 6) {
                             cardHeader(row)
-                            if let project = row.project {
-                                Text(project.directory).font(.callout.monospaced()).textSelection(.enabled)
-                                    .lineLimit(1).truncationMode(.middle).help(project.directory)
-                            }
                             if let container = row.container {
                                 Text([container.composeProject, container.composeWorkingDirectory]
                                     .compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                                     .lineLimit(1).truncationMode(.middle)
                             }
-                            Divider()
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: 4) {
                                 ForEach(row.portPairs) { pair in
                                     DualStackRow(trailingWidth: 70) {
                                         portCell(pair.ipv4, row: row)
@@ -108,15 +103,14 @@ struct DevServersView: View {
                                     ForEach(DockerContainerAction.allCases.filter { $0.isAvailable(for: container) }, id: \.self) { action in
                                         Button(action.title) { containerOperation = DockerContainerOperation(action: action, container: container) }
                                     }
-                                } else if row.container == nil, Capabilities.supportsProcessTermination,
-                                          !row.stoppableProcesses.isEmpty {
+                                } else if row.container == nil, !row.stoppableProcesses.isEmpty {
                                     Button("Stop", role: .destructive) { stopping = row }
                                 }
                             }
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
-                        .padding(MonitorStyle.spacing)
+                        .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .monitorSurface()
                     }
@@ -170,8 +164,12 @@ struct DevServersView: View {
                 ProgramIcon(executablePath: path, size: 32)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.project?.name ?? row.container?.name ?? "Other listeners").font(.headline).lineLimit(1)
-                Text("\(row.processName) · PID \(row.process.pid)").font(.caption).foregroundStyle(.secondary)
+                Text(row.project?.name ?? row.container?.name ?? row.processName).font(.headline).lineLimit(1)
+                let directory = row.project?.directory
+                let named = row.project != nil || row.container != nil
+                Text([named ? row.processName : nil, "PID \(row.process.pid)", directory].compactMap { $0 }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    .lineLimit(1).truncationMode(.middle).help(directory ?? row.processName)
             }
             Spacer(minLength: 8)
             if let session {

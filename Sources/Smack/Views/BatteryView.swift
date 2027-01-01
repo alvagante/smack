@@ -57,7 +57,7 @@ struct BatteryView: View {
             DetailPageHeader(padding: MonitorStyle.spacing) {
                 ResourceTitle(title: "Battery", systemImage: "battery.100", color: AppRoute.resource(.battery).tint, status: status)
             } actions: {
-                if battery != nil, !Capabilities.isSandboxed {
+                if battery != nil {
                     RefreshButton(isLoading: model.loading, hint: "Read battery history again") { Task { await model.load() } }
                 }
             } overview: {
@@ -71,7 +71,7 @@ struct BatteryView: View {
             }
         }
         .task {
-            guard battery != nil, !Capabilities.isSandboxed else { return }
+            guard battery != nil else { return }
             // PowerLog samples the battery every few minutes; re-read at that pace while the page is open.
             while !Task.isCancelled {
                 await model.load()
@@ -80,7 +80,7 @@ struct BatteryView: View {
         }
         // Two bounded queries, once per visit: last night does not change while the page is open.
         .task {
-            guard battery != nil, !Capabilities.isSandboxed, recordsSleep else { return }
+            guard battery != nil, recordsSleep else { return }
             let window = BatteryAnalysis.nightWindow(now: now)
             let events = await store.activityFeed.events(from: window.lowerBound, to: window.upperBound,
                 kinds: [.systemSleep, .systemWake, .powerSourceChanged], search: "", limit: 500)
@@ -126,9 +126,6 @@ struct BatteryView: View {
     @ViewBuilder private var content: some View {
         if battery == nil {
             ContentUnavailableView("No Battery", systemImage: "battery.0", description: Text("No battery is available on this Mac."))
-        } else if Capabilities.isSandboxed {
-            ContentUnavailableView("History Unavailable", systemImage: "chart.xyaxis.line",
-                                   description: Text("Battery history is not available in the App Store version."))
         } else if let error = model.history?.error {
             ContentUnavailableView("History Unavailable", systemImage: "chart.xyaxis.line", description: Text(error))
         } else if let history = model.history {
@@ -163,8 +160,8 @@ struct BatteryView: View {
         let capacity = model.history?.daily?.last { $0.maximumCapacityPercent != nil }?.maximumCapacityPercent
         return [
             ResourceStat(title: "Time remaining", systemImage: "clock", value: Formatting.duration(battery.timeRemaining)),
-            ResourceStat(title: "Health", systemImage: "heart", value: battery.health ?? "Unavailable",
-                         detail: capacity.map { "\(Int($0))% capacity" }, help: "Maximum capacity relative to when the battery was new.", color: .pink),
+            ResourceStat(title: "Health", systemImage: "heart", value: battery.health ?? capacity.map { "\(Int($0))%" } ?? "Unavailable",
+                         detail: capacity.map { battery.health == nil ? "of original capacity" : "\(Int($0))% capacity" }, help: "Maximum capacity relative to when the battery was new.", color: .pink),
             ResourceStat(title: "Cycle count", systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
                          value: battery.cycleCount.map(String.init) ?? "Unavailable", color: .teal),
         ]

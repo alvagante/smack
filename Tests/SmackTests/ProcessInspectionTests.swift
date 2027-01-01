@@ -74,10 +74,8 @@ private func argumentBuffer(_ arguments: [String], environment: [String] = []) -
     let identity = ProcessIdentity(pid: getpid(), startTime: start)
     #expect(ProcessInspection.isCurrent(identity))
     #expect(!ProcessInspection.isCurrent(ProcessIdentity(pid: getpid(), startTime: start.addingTimeInterval(-1))))
-    if !Capabilities.isSandboxed {
-        #expect(ProcessInspection.launchContext(pid: getpid()) != nil)
-        #expect(ProcessInspection.workingDirectory(pid: getpid()) != nil)
-    }
+    #expect(ProcessInspection.launchContext(pid: getpid()) != nil)
+    #expect(ProcessInspection.workingDirectory(pid: getpid()) != nil)
 }
 
 @MainActor
@@ -122,7 +120,6 @@ private func argumentBuffer(_ arguments: [String], environment: [String] = []) -
 
 
 @Test func inspectionLogCommandAcceptsItsTimeAndSeverityArguments() async {
-    guard !Capabilities.isSandboxed else { return }
     let identity = ProcessIdentity(pid: Int32.max, startTime: Date().addingTimeInterval(-10))
     let result = await CommandRunner.run("/usr/bin/log", ProcessInspection.logArguments(
         identity: identity, since: identity.startTime, severity: "Errors"

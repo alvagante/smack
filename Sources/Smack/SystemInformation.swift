@@ -46,7 +46,7 @@ enum SystemInformation {
     /// All sections for the System Details page. Serial number and hardware UUID are left out when
     /// `includeIdentifiers` is false.
     @MainActor
-    static func sections(gpuName: String, gpuCoreCount: Int?, includeIdentifiers: Bool = Capabilities.flavor != .appStore) -> [SystemInformationSection] {
+    static func sections(gpuName: String, gpuCoreCount: Int?, includeIdentifiers: Bool = true) -> [SystemInformationSection] {
         [
             SystemInformationSection(title: "Mac", systemImage: "laptopcomputer", rows: macRows(includeIdentifiers: includeIdentifiers)),
             SystemInformationSection(title: "Processor and Memory", systemImage: "cpu", rows: processorRows()),

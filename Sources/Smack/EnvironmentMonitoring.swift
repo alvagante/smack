@@ -87,10 +87,9 @@ final class EnvironmentMonitoring {
     }
 
     private var devServersWanted: Bool {
-        Capabilities.supportsNetworkPortInspection &&
-            ((panelVisible && (route == .devServers || showsProjectsRoute ||
-                (route == .summary && (settingsStore.settings.shows(.devServers) || settingsStore.settings.shows(.projects))))) ||
-                settingsStore.settings.devTools.backgroundDevServersEnabled)
+        (panelVisible && (route == .devServers || showsProjectsRoute ||
+            (route == .summary && (settingsStore.settings.shows(.devServers) || settingsStore.settings.shows(.projects))))) ||
+            settingsStore.settings.devTools.backgroundDevServersEnabled
     }
 
     /// Projects and their Detail Pages join dev servers, Docker Compose containers and agent sessions already in memory.

@@ -112,7 +112,6 @@ private func devProcess(_ pid: Int32, parent: Int32? = nil) -> ProcessMetrics {
 
 @Test func devServerRoutesProtocolAndSettings() throws {
     #expect(DeepLinkParser.parse(URL(string: "smack://devservers")!).route == .devServers)
-    #expect(DeepLinkParser.parse(URL(string: "smack://devservers")!, flavor: .appStore).route == .unavailable("Not available in this edition"))
     #expect(ControlProtocol.supports(1) && ControlProtocol.supports(2) && !ControlProtocol.supports(3))
     try ControlRequest(op: "devservers").validate()
     try ControlRequest(op: "who", port: 8080).validate()

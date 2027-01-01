@@ -89,7 +89,6 @@ private func live(pid: Int32 = 10, port: UInt16 = 3000, address: String = "127.0
     #expect(link.filters.timelineInterval == TimeInterval(604_800))
 }
 
-#if !SMACK_APP_STORE
 @Test func portHistoryCLIExplainsAnOlderApp() async throws {
     let root = URL(fileURLWithPath: "/tmp/smack-ph-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -116,4 +115,3 @@ private func live(pid: Int32 = 10, port: UInt16 = 3000, address: String = "127.0
     #expect(old.error.contains("update Smack"))
     #expect(await run(["ports", "--history"]).status == 2)
 }
-#endif

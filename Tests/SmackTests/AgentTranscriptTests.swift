@@ -342,6 +342,43 @@ private func write(_ text: String, to url: URL, modified: Date) throws {
     #expect(TranscriptCatalog(home: home).recent(limit: 1).items.count == 1)
 }
 
+@Test func codexTitlesAreReadFurtherOnlyWhenTheFirstPartHasNone() {
+    func rollout(padding: Int) -> String {
+        lines([
+            #"{"timestamp":"2026-11-01T18:31:14.422Z","type":"session_meta","payload":{"id":"t1","cwd":"/work/app","base_instructions":{"text":""# +
+                String(repeating: "x", count: padding) + #""}}}"#,
+            ##"{"timestamp":"2026-11-01T18:31:15.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"# AGENTS.md"},{"type":"input_text","text":"<environment_context>"}]}}"##,
+            #"{"timestamp":"2026-11-01T18:31:16.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Fix the build"}]}}"#
+        ])
+    }
+    func scan(_ text: String, root: String? = nil) -> (title: String?, count: Int, reads: Int, bytes: Int) {
+        let files = MemoryTranscriptFiles()
+        files.set("/a.jsonl", text)
+        let log = AgentSessionLog(path: "/a.jsonl", size: text.utf8.count, modifiedAt: Date())
+        let catalog = TranscriptCatalog(home: URL(fileURLWithPath: "/home"), files: files,
+                                        listing: { $0.lastPathComponent == "01" ? [log] : [] },
+                                        folders: { [$0.appendingPathComponent(["sessions": "2026", "2026": "11"][$0.lastPathComponent] ?? "01")] },
+                                        agents: ["codex"])
+        let now = TranscriptTime.parse("2026-11-02T12:00:00.000Z")!
+        let items = root.map { catalog.recent(underRoot: $0, limit: 5, now: now).items } ?? catalog.recent(limit: 5).items
+        return (items.first?.title, items.count, files.reads, files.bytesRead)
+    }
+    let short = scan(rollout(padding: 10))
+    #expect(short.title == "Fix the build" && short.reads == 1)
+    let long = scan(rollout(padding: 140_000))
+    #expect(long.title == "Fix the build" && long.reads == 2)
+    let compacted = scan(rollout(padding: 1_000_000))
+    #expect(compacted.title == nil && compacted.count == 1 && compacted.bytes == TranscriptCatalog.codexTitleBytes)
+    let subagent = rollout(padding: 1_000_000).replacingOccurrences(of: #""payload":{"id":"t1""#, with: #""payload":{"id":"t1","source":{"subagent":{}}"#)
+    #expect(scan(subagent).title == nil) // Its first line doesn't fit either.
+    let started = #"{"timestamp":"2026-11-01T18:31:14.000Z","type":"session_meta","payload":{"cwd":"/work/app","source":"#
+    #expect(scan(started + #"{"subagent":{"thread_spawn":{}}}}}"# + "\n" + rollout(padding: 1_000_000)).title == "Subagent session")
+    #expect(scan(started + #""cli"}}"# + "\n" + rollout(padding: 1_000_000)).title == nil)
+    #expect(scan(rollout(padding: 140_000), root: "/work/app").title == "Fix the build")
+    let elsewhere = scan(rollout(padding: 140_000), root: "/work/none")
+    #expect(elsewhere.count == 0 && elsewhere.reads == 1)
+}
+
 @Test func codexSessionsMatchTheirRolloutByProjectDirectory() throws {
     let home = try temporaryHome()
     defer { try? FileManager.default.removeItem(at: home) }
@@ -637,4 +674,13 @@ private func titled(_ detail: TranscriptDetail) -> [String] { detail.sections.ma
     let gone = TranscriptDetailReader.read(event, source: .file(path: "/gone", format: .claude), files: MemoryTranscriptFiles())
     #expect(titled(gone) == ["Details: The transcript no longer contains this event."])
     #expect(titled(TranscriptDetailReader.process(event)) == ["Process: node", "Path: /bin/node"])
+}
+
+@Test func promptTitlesLeaveOutAgentMarkup() {
+    #expect(TranscriptText.promptTitle("<user_query>\nFix the login\n</user_query>") == "Fix the login")
+    #expect(TranscriptText.promptTitle("<task-note id=\"1\">Ship</task-note> it") == "Ship it")
+    #expect(TranscriptText.promptTitle("<wake reason=\"mention\">\n  <message id=\"1\">Add a test</message>\n</wake>") == "Add a test")
+    #expect(TranscriptText.promptTitle("<note>It&#39;s &quot;done&quot; &amp;lt;</note>") == "It's \"done\" &lt;")
+    #expect(TranscriptText.promptTitle("Return Array<Int> in a <div>") == "Return Array<Int> in a <div>")
+    #expect(TranscriptText.promptTitle("<system-reminder></system-reminder>") == "<system-reminder></system-reminder>")
 }

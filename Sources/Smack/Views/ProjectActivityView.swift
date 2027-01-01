@@ -270,7 +270,7 @@ struct ProjectActivityReportContent: View {
             }
             switch report.sessionCoverage {
             case .off:
-                Text("Saved sessions: Off. Enable Read session transcripts in Settings › AI Agents.")
+                Text("Saved sessions: Off. Enable Read session transcripts in AI agents › Settings.")
             case .unavailable:
                 Text("Saved sessions are unavailable. Refresh to try again.")
             default:

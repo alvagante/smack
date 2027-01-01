@@ -44,6 +44,23 @@ private struct MeasuredTimeline<Content: View>: View {
 }
 
 
+@Test func timelineKeepsAReadableSizeAboveItsDetails() {
+    func detail(_ wanted: CGFloat, _ total: CGFloat) -> CGFloat {
+        TimelineResizablePanes<EmptyView, EmptyView>.detailSize(wanted: wanted, total: total, vertical: true)
+    }
+    #expect(detail(220, 800) == 220)
+    #expect(detail(700, 800) == 510, "the timeline keeps 290 points")
+    #expect(detail(10, 800) == 120)
+    #expect(detail(220, 340) == 120, "short of room, the details give way first")
+    #expect(detail(220, 200) == 80)
+    #expect(detail(220, 50) == 0)
+}
+
+@Test func timelineGraphGivesWayToItsLanes() {
+    #expect(TimelineRenderer.band(height: 150) == 0)
+    #expect(TimelineRenderer.band(height: 400) == 46)
+}
+
 @Test @MainActor func timelineFirstAndLastFollowVisibleLanes() async throws {
     let files = MemoryTranscriptFiles()
     files.set("/t.jsonl", claudeTranscript)
@@ -111,6 +128,32 @@ private struct MeasuredTimeline<Content: View>: View {
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width >= width)
     }
+}
+
+@MainActor private final class MeasuredSize { var size = CGSize.zero }
+
+/// Expanded, a Detail Page gives the Session Timeline the room its header and section sidebar took.
+@Test @MainActor func expandedSessionTimelineHidesWhatSurroundsIt() {
+    func contentSize(expanded: Bool) -> CGSize {
+        let measured = MeasuredSize()
+        let layout = DetailSectionLayout(groups: [DetailSectionGroup(title: "", sections: [
+            DetailSection(id: 1, title: "Agents", systemImage: "sparkles", color: .purple)
+        ])], selection: .constant(1), scrolls: false) {
+            Color.clear.frame(height: 100)
+        } content: {
+            GeometryReader { proxy in
+                let _ = measured.size = proxy.size
+                Color.clear
+            }
+        }
+        let host = NSHostingView(rootView: layout.environment(\.sessionTimelineExpanded, .constant(expanded)).frame(width: 1_000, height: 700))
+        host.frame = NSRect(x: 0, y: 0, width: 1_000, height: 700)
+        host.layoutSubtreeIfNeeded()
+        return measured.size
+    }
+    let normal = contentSize(expanded: false), expanded = contentSize(expanded: true)
+    #expect(expanded.width >= normal.width + 200)
+    #expect(expanded.height >= normal.height + 100)
 }
 
 /// The under-timeline Event Details strip scrolls its whole column, so even a long prompt answers within its

@@ -394,8 +394,8 @@ struct ApplicationListCell: View {
     private var text: String {
         switch column {
         case .cpu: return Formatting.percent(entry.cpuUsage)
-        case .memory: return Capabilities.isSandboxed && entry.memoryBytes == 0 ? "—" : Formatting.bytes(entry.memoryBytes)
-        case .disk: return Capabilities.isSandboxed && entry.diskRate == 0 ? "—" : Formatting.rate(entry.diskRate)
+        case .memory: return Formatting.bytes(entry.memoryBytes)
+        case .disk: return Formatting.rate(entry.diskRate)
         case .energy: return Formatting.energy(entry.energyImpact)
         case .wakeups: return ApplicationListView.wakeups(entry.wakeupsPerSecond)
         case .threads: return entry.threads.formatted()
@@ -422,13 +422,11 @@ struct ApplicationListActions: View {
             } else {
                 Color.clear.frame(width: FileLookupLinks.width, height: 1)
             }
-            if Capabilities.supportsProcessTermination {
-                Button(action: kill) { Image(systemName: "xmark.octagon").foregroundStyle(.red) }
-                    .buttonStyle(.borderless)
-                    .font(.caption)
-                    .hoverHint("Kill \(entry.name)…")
-                    .accessibilityLabel("Kill \(entry.name)")
-            }
+            Button(action: kill) { Image(systemName: "xmark.octagon").foregroundStyle(.red) }
+                .buttonStyle(.borderless)
+                .font(.caption)
+                .hoverHint("Kill \(entry.name)…")
+                .accessibilityLabel("Kill \(entry.name)")
         }
         .frame(width: ApplicationListLayout.actionsWidth, alignment: .leading)
     }
@@ -455,10 +453,8 @@ struct ApplicationListContextMenu: View {
         Button(entry.identities.count == 1 ? "Copy PID" : "Copy PIDs") {
             copy(entry.identities.map { String($0.pid) }.joined(separator: " "))
         }
-        if Capabilities.supportsProcessTermination {
-            Divider()
-            Button("Kill \(entry.name)…", role: .destructive, action: kill)
-        }
+        Divider()
+        Button("Kill \(entry.name)…", role: .destructive, action: kill)
     }
 
     private func copy(_ value: String) {

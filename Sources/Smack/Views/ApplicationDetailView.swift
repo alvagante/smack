@@ -5,7 +5,7 @@ enum ApplicationTab: String, CaseIterable, Identifiable {
     case overview = "Overview"
     case processes = "Processes"
     case timeline = "Timeline"
-    case history = "Historical Data"
+    case history = "History"
     case files = "Open Files"
     case connections = "Connections"
     case threads = "Threads"
@@ -207,13 +207,11 @@ struct ApplicationDetailView: View {
                     FileLookupLinks.lookUpHash(of: executable)
                 }
             }
-            if Capabilities.supportsProcessTermination {
-                ToolbarIconButton(title: "Kill", systemImage: "xmark.octagon", color: .red, hint: "Kill \(app.name)…") {
-                    model.killMessage = nil
-                    model.killTargets = app.processes.map(\.identity)
-                }
-                .disabled(model.killTargets != nil)
+            ToolbarIconButton(title: "Kill", systemImage: "xmark.octagon", color: .red, hint: "Kill \(app.name)…") {
+                model.killMessage = nil
+                model.killTargets = app.processes.map(\.identity)
             }
+            .disabled(model.killTargets != nil)
         }
     }
 
@@ -225,12 +223,12 @@ struct ApplicationDetailView: View {
             ResourceStat(title: "CPU", systemImage: "cpu", value: Formatting.percent(app.cpuUsage),
                          detail: "\(Formatting.percent(ApplicationReadings.machineShare(cpuUsage: app.cpuUsage, coreCount: cores))) of Mac",
                          help: "Summed over all processes; one core is 100%.", color: .blue),
-            ResourceStat(title: "Memory", systemImage: "memorychip", value: unavailable(app.memoryBytes == 0, Formatting.bytes(app.memoryBytes)),
+            ResourceStat(title: "Memory", systemImage: "memorychip", value: Formatting.bytes(app.memoryBytes),
                          detail: memoryShare(app), help: "Physical footprint summed over all processes.", color: .purple),
             ResourceStat(title: "GPU", systemImage: "cpu.fill", value: ApplicationReadings.gpuValue(store.currentGPUUsage(app.id), status: gpuStatus),
                          detail: store.system?.gpu.utilizationPercent.map { "device \(Formatting.percent($0))" },
                          help: GPUReadings.processTimeHelp, color: .indigo),
-            ResourceStat(title: "Energy", systemImage: "bolt.fill", value: unavailable(app.energyImpact == nil, app.energyImpact.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–"),
+            ResourceStat(title: "Energy", systemImage: "bolt.fill", value: app.energyImpact.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "–",
                          detail: "impact", help: "Energy impact summed over all processes, as Activity Monitor reports it.", color: .yellow),
         ]
     }
@@ -238,10 +236,6 @@ struct ApplicationDetailView: View {
     private func memoryShare(_ app: ApplicationMetrics) -> String? {
         guard let total = store.system?.memory.totalBytes, total > 0, app.memoryBytes > 0 else { return nil }
         return "\(Formatting.percent(Double(app.memoryBytes) / Double(total) * 100)) of RAM"
-    }
-
-    private func unavailable(_ hidden: Bool, _ value: String) -> String {
-        Capabilities.isSandboxed && hidden ? "Unavailable in App Sandbox" : value
     }
 
     private func killConfirmation(_ app: ApplicationMetrics) -> some View {
@@ -263,10 +257,10 @@ struct ApplicationDetailView: View {
         let interrupts = app.processes.reduce(0) { $0 + $1.interruptWakeupsPerSecond }
         return DetailStatsGrid(stats: [
             ResourceStat(title: "Disk read / write", systemImage: "internaldrive",
-                         value: unavailable(app.diskReadRate == 0 && app.diskWriteRate == 0, "\(Formatting.rate(app.diskReadRate)) / \(Formatting.rate(app.diskWriteRate))"),
+                         value: "\(Formatting.rate(app.diskReadRate)) / \(Formatting.rate(app.diskWriteRate))",
                          color: .orange),
             ResourceStat(title: "Network in / out", systemImage: "network", value: app.networkThroughput?.formatted ?? store.networkRateFallback, color: .cyan),
-            ResourceStat(title: "Wakeups", systemImage: "alarm", value: unavailable(app.wakeupsPerSecond == 0, Formatting.wakeups(app.wakeupsPerSecond)),
+            ResourceStat(title: "Wakeups", systemImage: "alarm", value: Formatting.wakeups(app.wakeupsPerSecond),
                          detail: app.wakeupsPerSecond > 0 ? "\(Formatting.wakeups(interrupts)) interrupt" : nil,
                          help: "Interrupt and package idle wakeups per second. Frequent wakeups keep the CPU out of low-power states.", color: .teal),
             ResourceStat(title: "Processes", systemImage: "square.stack.3d.up", value: "\(app.processes.count)",
@@ -316,28 +310,48 @@ struct ApplicationDetailView: View {
 
     private var showsLiveGPU: Bool { model.range == .live && store.system?.gpuProcessStatus == .available }
 
-    /// CPU and GPU (Wakeups for history, which has no GPU) on the first row; Disk, Memory and Network on the second.
-    /// Each row splits the full width between its charts.
+    /// CPU, GPU (Wakeups for history, which has no GPU), Disk, Memory and Network, each row splitting the full width.
+    /// Charts whose every sample is zero are only named, so they take one line instead of a chart's height.
     private func chartRows(_ app: ApplicationMetrics) -> some View {
         VStack(spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                AppMetricChart(title: "CPU", lines: [line("CPU", .blue, .cpuUsage, app)], format: Formatting.percent)
-                if showsLiveGPU {
-                    AppMetricChart(title: "GPU", lines: [AppChartLine(title: "GPU", color: .indigo, points: store.recentGPUPoints[app.id] ?? [])], format: Formatting.percent)
-                }
-                if model.range != .live {
-                    AppMetricChart(title: "Wakeups", lines: [line("Wakeups", .teal, .wakeups, app)], format: Formatting.wakeups)
+            let charts = charts(app)
+            let shown = charts.filter { !$0.isIdle }
+            let idle = charts.filter(\.isIdle)
+            ForEach(Self.rows(shown.count), id: \.self) { row in
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(shown[row]) { AppMetricChart(title: $0.title, lines: $0.lines, format: $0.format) }
                 }
             }
-            HStack(alignment: .top, spacing: 12) {
-                AppMetricChart(title: "Disk", lines: [line("Read", .orange, .diskReadRate, app), line("Write", .pink, .diskWriteRate, app)], format: Formatting.rate)
-                AppMetricChart(title: "Memory", lines: [line("Memory", .purple, .memoryBytes, app)], format: { Formatting.bytes(UInt64(max(0, $0))) })
-                if model.range == .live, app.networkThroughput != nil {
-                    AppMetricChart(title: "Network", lines: networkLines(app), format: Formatting.rate)
-                }
+            if !idle.isEmpty {
+                Text("No activity in this range: " + idle.map(\.title).formatted(.list(type: .and)))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Up to three charts share a row; four or five take two rows.
+    nonisolated static func rows(_ count: Int) -> [Range<Int>] {
+        guard count > 3 else { return count == 0 ? [] : [0..<count] }
+        return [0..<2, 2..<count]
+    }
+
+    private func charts(_ app: ApplicationMetrics) -> [AppChart] {
+        var charts = [AppChart(title: "CPU", lines: [line("CPU", .blue, .cpuUsage, app)], alwaysShown: true, format: Formatting.percent)]
+        if showsLiveGPU, let points = store.recentGPUPoints[app.id], !points.isEmpty {
+            charts.append(AppChart(title: "GPU", lines: [AppChartLine(title: "GPU", color: .indigo, points: points)], format: Formatting.percent))
+        }
+        if model.range != .live {
+            charts.append(AppChart(title: "Wakeups", lines: [line("Wakeups", .teal, .wakeups, app)], format: Formatting.wakeups))
+        }
+        charts.append(AppChart(title: "Disk", lines: [line("Read", .orange, .diskReadRate, app), line("Write", .pink, .diskWriteRate, app)], format: Formatting.rate))
+        charts.append(AppChart(title: "Memory", lines: [line("Memory", .purple, .memoryBytes, app)], alwaysShown: true,
+                               format: { Formatting.bytes(UInt64(max(0, $0))) }))
+        if model.range == .live, app.networkThroughput != nil {
+            charts.append(AppChart(title: "Network", lines: networkLines(app), format: Formatting.rate))
+        }
+        return charts
     }
 
     private func networkLines(_ app: ApplicationMetrics) -> [AppChartLine] {
@@ -424,8 +438,9 @@ struct ApplicationDetailView: View {
         }
         return [
             DetailSectionGroup(title: "", sections: [.overview, .history, .processes, .timeline].map(section)),
-            DetailSectionGroup(title: "Live inventory", sections: [.files, .connections, .threads, .libraries].map(section)),
-            DetailSectionGroup(title: "Inspection", sections: [.provenance, .launchContext, .logs, .startup, .security, .fileActivity, .diagnostics].map(section)),
+            DetailSectionGroup(title: DetailGroup.inUse, sections: [.files, .connections, .threads, .libraries].map(section)),
+            DetailSectionGroup(title: DetailGroup.origin, sections: [.provenance, .launchContext, .startup, .security].map(section)),
+            DetailSectionGroup(title: DetailGroup.diagnose, sections: [.logs, .fileActivity, .diagnostics].map(section)),
         ]
     }
 
@@ -723,6 +738,18 @@ private struct AppChartLine: Identifiable {
     let title: String
     let color: Color
     let points: [HistoricalPoint]
+}
+
+private struct AppChart: Identifiable {
+    var id: String { title }
+    let title: String
+    let lines: [AppChartLine]
+    var alwaysShown = false
+    let format: (Double) -> String
+    /// Recorded, but nothing happened. Missing data keeps its chart, which says so.
+    var isIdle: Bool {
+        !alwaysShown && lines.contains { !$0.points.isEmpty } && lines.allSatisfy { $0.points.allSatisfy { $0.peak <= 0 && $0.average <= 0 } }
+    }
 }
 
 private struct AppChartSample: Identifiable {

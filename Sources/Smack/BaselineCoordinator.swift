@@ -17,7 +17,7 @@ final class BaselineCoordinator {
         let ids = sections ?? BaselineDiff.rules.keys.sorted()
         async let profiles = ids.contains("profiles") ? scheduler.baselineProfiles() : nil
         async let btm = ids.contains("startup") ? scheduler.baselineBackgroundTasks() : nil
-        async let listeners: NetworkPortSnapshot? = (ids.contains("listeners") || ids.contains("posture")) && Capabilities.supportsNetworkPortInspection
+        async let listeners: NetworkPortSnapshot? = (ids.contains("listeners") || ids.contains("posture"))
             ? scheduler.networkPorts() : nil
         let (profileValue, btmValue, listenerValue) = await (profiles, btm, listeners)
         try Task.checkCancellation()

@@ -1,6 +1,6 @@
 # Documents
 
-Work has two views: Recent and Browse. A selected document opens its own Detail Page, participates in Page History and keeps Documents selected in the sidebar. The Direct Build provides these pages.
+Work has two views: Recent and Browse. A selected document opens its own Detail Page, participates in Page History and keeps Documents selected in the sidebar.
 
 ## Available data
 
@@ -58,7 +58,7 @@ Visual review: Recent, Browse and Detail Pages were inspected at 480, 620 and 11
 
 ## Summary tile
 
-The Direct Build Summary includes an arrangeable Documents tile, two columns by default. It displays up to five files from the last Documents inventory, most recently modified first, with type icons, relative dates and links to Document Detail Pages. Its heading opens Recent. Before discovery it offers Explore documents; visiting Documents loads the inventory through the existing page task. Summary does not start discovery or previews, add timers, read files or write history. It retains only five references to already collected records during rendering. Limited inventories are labelled as samples.
+Summary includes an arrangeable Documents tile, two columns by default. It displays up to five files from the last Documents inventory, most recently modified first, with type icons, relative dates and links to Document Detail Pages. Its heading opens Recent. Before discovery it offers Explore documents; visiting Documents loads the inventory through the existing page task. Summary does not start discovery or previews, add timers, read files or write history. It retains only five references to already collected records during rendering. Limited inventories are labelled as samples.
 
 Summary tile validation: 30 Documents/navigation/layout tests passed; 10 tile/layout checks passed after removing redundant sorting. Empty and populated tiles were rendered at one- and two-column widths in both appearances. App Store product compilation passed. The tile does not change collection behavior.
 

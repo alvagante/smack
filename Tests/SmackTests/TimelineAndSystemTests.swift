@@ -321,3 +321,15 @@ private final class EventBox: Sendable {
     let legacy = try JSONDecoder().decode(CollectionSettings.self, from: Data("{}".utf8))
     #expect(legacy.activity.eventRetentionDays == 7)
 }
+
+@Test @MainActor func timelineDateFieldsFollowTheChosenRange() {
+    let now = Date(timeIntervalSince1970: 1_000_000)
+    let model = TimelineViewModel()
+    #expect(abs(model.customEnd.timeIntervalSince(model.customStart) - 3_600) < 1, "the first range is one hour")
+    model.select(range: .hour1, now: now)
+    #expect(model.customStart == now.addingTimeInterval(-3_600))
+    #expect(model.customEnd == now)
+    let strip = DateInterval(start: now.addingTimeInterval(-500), duration: 300)
+    model.open(window: strip)
+    #expect(model.customStart == strip.start && model.customEnd == strip.end)
+}

@@ -17,24 +17,17 @@ final class InsightsModel: ObservableObject {
 
     let history: HistoryRepository
     private let reportScan: @Sendable (DateInterval) -> TimelineSources.Result
-    /// Crash Trends need the report folders, which the sandbox cannot list.
-    let supportsReports: Bool
     private let calendar: Calendar
     private var digestLoadedAt: Date?
     private var digestSources: InsightsSources?
 
     init(history: HistoryRepository,
          reportScan: @escaping @Sendable (DateInterval) -> TimelineSources.Result = { TimelineSources.reports(in: $0) },
-         supportsReports: Bool = Capabilities.supportsDiagnosticReports,
          calendar: Calendar = .current) {
         self.history = history
         self.reportScan = reportScan
-        self.supportsReports = supportsReports
         self.calendar = calendar
     }
-
-    /// Destinations come from connection events, which only the direct build records.
-    static var supportsDestinations: Bool { Capabilities.supportsNetworkPortInspection }
 
     /// Results are published together and only if the range is unchanged, so a slow 7-day read finishing after
     /// a switch back to 24 hours cannot overwrite the newer page.
@@ -47,9 +40,8 @@ final class InsightsModel: ObservableObject {
             let ledger = try await Self.ledger(history: history, window: window, bucket: range.bucket)
             let churn = ProcessChurn.classify(try await history.processChurn(from: window.start, to: window.end), hours: range.rawValue)
             // Retention defaults to seven days, so "new" is only meaningful over the last day.
-            let destinations = Self.supportsDestinations
-                ? try await Self.destinations(history: history, window: InsightsRange.day.window(endingAt: now)) : nil
-            let crashes = supportsReports ? await Self.crashTrends(window: window, bucket: range.bucket, scan: reportScan) : nil
+            let destinations = try await Self.destinations(history: history, window: InsightsRange.day.window(endingAt: now))
+            let crashes = await Self.crashTrends(window: window, bucket: range.bucket, scan: reportScan)
             guard !Task.isCancelled, range == self.range else { return }
             self.ledger = ledger
             self.churn = churn

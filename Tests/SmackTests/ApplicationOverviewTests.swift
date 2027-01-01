@@ -116,3 +116,10 @@ import Testing
         }
     }
 }
+
+@Test func applicationChartsShareRowsEvenly() {
+    #expect(ApplicationDetailView.rows(0) == [])
+    #expect(ApplicationDetailView.rows(3) == [0..<3])
+    #expect(ApplicationDetailView.rows(4) == [0..<2, 2..<4])
+    #expect(ApplicationDetailView.rows(5) == [0..<2, 2..<5])
+}

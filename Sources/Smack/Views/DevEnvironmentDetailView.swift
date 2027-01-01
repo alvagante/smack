@@ -19,29 +19,27 @@ struct DevEnvironmentSummaryTile: View {
     }
 
     var body: some View {
-        if !Capabilities.isSandboxed {
-            let languages = languages
-            SummaryTile(route: .devEnvironments,
-                headline: model.snapshot.map { "\($0.environments.count) environments" } ?? (model.loading ? "Discovering…" : "Explore runtimes"),
-                caption: model.snapshot.map { _ in "\(languages.count) languages detected" } ?? "Languages, packages and paths", open: open) {
-                if tileSize == .large {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach((model.snapshot?.environments ?? []).prefix(tileSize.rowLimit)) { environment in
-                            HStack(spacing: 8) {
-                                Text(environment.language.rawValue).font(.caption.weight(.medium))
-                                Text(environment.source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                Spacer(minLength: 4)
-                                if environment.onPath {
-                                    Text("PATH").font(.caption2).foregroundStyle(.teal)
-                                }
+        let languages = languages
+        SummaryTile(route: .devEnvironments,
+            headline: model.snapshot.map { "\($0.environments.count) environments" } ?? (model.loading ? "Discovering…" : "Explore runtimes"),
+            caption: model.snapshot.map { _ in "\(languages.count) languages detected" } ?? "Languages, packages and paths", open: open) {
+            if tileSize == .large {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach((model.snapshot?.environments ?? []).prefix(tileSize.rowLimit)) { environment in
+                        HStack(spacing: 8) {
+                            Text(environment.language.rawValue).font(.caption.weight(.medium))
+                            Text(environment.source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 4)
+                            if environment.onPath {
+                                Text("PATH").font(.caption2).foregroundStyle(.teal)
                             }
-                            Text(environment.executable).font(.caption2).foregroundStyle(.secondary)
-                                .lineLimit(1).truncationMode(.middle)
                         }
+                        Text(environment.executable).font(.caption2).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
                     }
-                } else if !languages.isEmpty {
-                    TagChips(tags: languages, color: .teal)
                 }
+            } else if !languages.isEmpty {
+                TagChips(tags: languages, color: .teal)
             }
         }
     }
@@ -109,17 +107,7 @@ struct DevEnvironmentDetailView: View {
                                 description: Text("Add a project or installation folder to discover local virtualenvs and custom runtimes."))
                         } else {
                             Text("\(environments.count) matching installations").font(.headline)
-                            Picker("Installation", selection: Binding(
-                                get: { current?.id ?? "" }, set: { selected = $0 }
-                            )) {
-                                ForEach(environments) { item in
-                                    Text("\(item.language.rawValue) · \(item.executable)").tag(item.id)
-                                }
-                            }
-                            if let item = current {
-                                Text(item.source + (item.onPath ? " · On inherited PATH" : " · Outside inherited PATH"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                            installationList
                         }
                         if let item = current { details(item) }
                     }.padding(MonitorStyle.inset).frame(maxWidth: .infinity, alignment: .leading)
@@ -132,12 +120,39 @@ struct DevEnvironmentDetailView: View {
         .onChange(of: model.snapshot?.timestamp) { selected = nil }
     }
 
+    /// Bounded, so the selected installation's details stay in view under it.
+    private var installationList: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                ForEach(environments) { item in
+                    Button { selected = item.id } label: {
+                        HStack(spacing: 10) {
+                            Text(item.language.rawValue).fontWeight(.medium).frame(width: 90, alignment: .leading)
+                            Text(item.executable).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            // The PATH mark already says it for runtimes found there.
+                            Text(item.source == "Inherited PATH" ? "" : item.source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(item.onPath ? "PATH" : "").font(.caption2.weight(.semibold)).foregroundStyle(.teal)
+                                .frame(width: 34, alignment: .trailing)
+                                .help(item.onPath ? "On inherited PATH" : "Outside inherited PATH")
+                        }
+                    }
+                    .buttonStyle(DetailNavigationStyle(selected: item.id == current?.id))
+                    .help(item.executable)
+                }
+            }
+            .padding(4)
+        }
+        .frame(height: min(CGFloat(environments.count) * (SidebarStyle.rowHeight + 2) + 8, 400))
+        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+    }
+
     private var discoveryScope: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Discovery scope and limitations").font(.headline)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Supports \(DevLanguage.allCases.map(\.rawValue).joined(separator: ", ")). Project scans stop at \(model.depth) directory levels (set in Settings › Development) and skip dependency caches. Version-manager shims are skipped to avoid selecting or installing a runtime implicitly.")
+                    Text("Supports \(DevLanguage.allCases.map(\.rawValue).joined(separator: ", ")). Project scans stop at \(model.depth) directory levels (set in Projects › Settings) and skip dependency caches. Version-manager shims are skipped to avoid selecting or installing a runtime implicitly.")
                     Text("Python uses isolated mode, excluding PYTHONPATH; user-site packages are listed separately. Ruby gems, Node global packages, R packages, Cargo binaries, OTP libraries and runtime search paths are queried where supported. Project dependencies and language-server environments are not inferred. Go modules and Rust crates are project-specific; cache paths and installed tools are shown instead. Missing tools and failed probes are reported explicitly.")
                     Text("Runtime probes execute the selected local installation with a 10-second limit per command. No login shell is loaded. Custom runtime startup hooks can still run.")
                     ForEach(model.folders, id: \.self) { Text("Project: " + $0).font(.caption.monospaced()) }

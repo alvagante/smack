@@ -18,8 +18,8 @@ struct AlertsSettingsView: View {
                     Text("Some alerts pause while the panel is hidden. Alerts require their collection loop to run.")
                     Button("Enable background collection") {
                         store.settingsStore.update {
-                            $0.sampling.backgroundSystemInterval = $0.sampling.backgroundSystemInterval ?? 5
-                            $0.sampling.backgroundProcessInterval = $0.sampling.backgroundProcessInterval ?? 5
+                            $0.sampling.backgroundSystemInterval = $0.sampling.backgroundSystemInterval ?? SamplingSettings().backgroundSystemInterval
+                            $0.sampling.backgroundProcessInterval = $0.sampling.backgroundProcessInterval ?? SamplingSettings().backgroundProcessInterval
                             $0.sampling.backgroundNetworkInterval = $0.sampling.backgroundNetworkInterval ?? 15
                         }
                         store.settingsChanged()

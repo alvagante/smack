@@ -38,9 +38,9 @@ struct InsightsView: View {
                     .buttonStyle(.link)
                     diskCard
                     churnCard
-                    if model.supportsReports { crashesCard }
+                    crashesCard
                     patternCard
-                    if InsightsModel.supportsDestinations { destinationsCard }
+                    destinationsCard
                 }
                 .padding([.horizontal, .bottom])
             }
@@ -59,7 +59,7 @@ struct InsightsView: View {
 
     private var header: some View {
         DetailPageHeader(padding: MonitorStyle.spacing) {
-            ResourceTitle(title: "Insights", systemImage: AppRoute.insights.systemImage, color: AppRoute.insights.tint,
+            ResourceTitle(title: "History", systemImage: AppRoute.history.systemImage, color: AppRoute.history.tint,
                           subtitle: "Answers from recorded history")
         } actions: {
             Picker("Range", selection: $model.range) {
@@ -78,21 +78,16 @@ struct InsightsView: View {
     }
 
     private var stats: [ResourceStat] {
-        var stats = [
+        [
             ResourceStat(title: "Written", systemImage: "square.and.arrow.down", value: model.ledger.map { Formatting.bytes(UInt64($0.attributedTotal)) } ?? "—",
                          detail: "by programs", help: "Logical bytes written by all programs in the range.", color: .pink),
             ResourceStat(title: "Restarts often", systemImage: "arrow.triangle.2.circlepath", value: model.churn.filter(\.restartsOften).count.formatted(),
                          detail: "programs", help: "Started by launchd repeatedly with short lifetimes, outside system paths.", color: .orange),
+            ResourceStat(title: "Reports", systemImage: "exclamationmark.triangle", value: model.crashes.map { $0.total.formatted() } ?? "—",
+                         detail: model.range == .day ? "last 24h" : "last 7d", help: "Diagnostic reports macOS wrote in the range: crashes, hangs, resource limits and panics.", color: .red),
+            ResourceStat(title: "New hosts", systemImage: "globe", value: model.destinations.map { $0.newHostCount.formatted() } ?? "—",
+                         detail: "last 24h", help: "Public hosts each program reached for the first time in the last 24 hours.", color: .cyan),
         ]
-        if model.supportsReports {
-            stats.append(ResourceStat(title: "Reports", systemImage: "exclamationmark.triangle", value: model.crashes.map { $0.total.formatted() } ?? "—",
-                                      detail: model.range == .day ? "last 24h" : "last 7d", help: "Diagnostic reports macOS wrote in the range: crashes, hangs, resource limits and panics.", color: .red))
-        }
-        if InsightsModel.supportsDestinations {
-            stats.append(ResourceStat(title: "New hosts", systemImage: "globe", value: model.destinations.map { $0.newHostCount.formatted() } ?? "—",
-                                      detail: "last 24h", help: "Public hosts each program reached for the first time in the last 24 hours.", color: .cyan))
-        }
-        return stats
     }
 
     // MARK: Disk writes
@@ -148,7 +143,7 @@ struct InsightsView: View {
                      summary: "\(model.churn.count) programs · \(model.churn.filter(\.restartsOften).count) restart often",
                      caption: "Programs by starts in the range. \"Restarts often\" means launchd started it at least \(ProcessChurn.minimumLaunchdStarts) times, at least once an hour, living \(Int(ProcessChurn.maximumAverageLifetime / 60)) minutes or less on average, outside system paths. Exit status is not recorded, so this does not mean it crashed.", isExpanded: $churnExpanded) {
             if !sources.processEvents {
-                SourceHint(text: "Process events are off, so no new starts are recorded.", pane: .processes, store: store)
+                SourceHint(text: "Process events are off, so no new starts are recorded.", pane: .activity, store: store)
             }
             if model.churn.isEmpty, !model.loading {
                 Text("No process starts recorded in this range.").foregroundStyle(.secondary)
@@ -244,7 +239,7 @@ struct InsightsView: View {
                      summary: model.destinations.map { "\($0.newHostCount) new hosts · \($0.programs.count) programs" } ?? "Unavailable",
                      caption: destinationsCaption, isExpanded: $destinationsExpanded) {
             if !sources.connectionEvents {
-                SourceHint(text: "Connection events are off by default. Turn on Include connections to record them; they add about 0.1 to 1 MB of events per hour.", pane: .network, store: store)
+                SourceHint(text: "Connection events are off by default. Turn on Include connections to record them; they add about 0.1 to 1 MB of events per hour.", pane: .activity, store: store)
             }
             if let report = model.destinations {
                 if report.programs.isEmpty, !model.loading {
@@ -257,7 +252,7 @@ struct InsightsView: View {
                                 Text(host.host).font(.callout.monospaced()).textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 Text(host.ports.map(String.init).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
-                                Text(host.firstSeen, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+                                TickingDate(date: host.firstSeen, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
                                 IPLookupLinks(host: host.host)
                             }
                         }
@@ -371,8 +366,7 @@ private struct SourceHint: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button("Open \(pane.title) Settings") {
-                store.settingsViewModel.pane = pane
-                store.route = .settings
+                store.openSettings(pane)
             }
             .controlSize(.small)
         }
@@ -467,7 +461,7 @@ struct CrashTrendRowContent: View, Equatable {
                 .frame(width: 140, height: 18)
                 .help(zip(bucketStarts, row.buckets).map { "\($0.formatted(format)): \($1)" }.joined(separator: "\n"))
             Text(row.total.formatted()).monospacedDigit().frame(width: 40, alignment: .trailing)
-            Text(row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
+            TickingDate(date: row.latest, style: .relative).font(.caption).foregroundStyle(.secondary).frame(width: 90, alignment: .trailing)
                 .help("Latest report: \(row.latest.formatted(date: .abbreviated, time: .shortened))")
         }
     }

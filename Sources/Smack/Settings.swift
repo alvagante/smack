@@ -100,6 +100,7 @@ enum InventoryCachePreset: String, Codable, CaseIterable, Identifiable, Sendable
 /// the one the settings match, so changing any of them by hand shows Custom. Security and Activity Timeline settings
 /// are left alone, because turning them off trades away coverage rather than just resolution.
 enum PerformancePreset: String, CaseIterable, Identifiable, Sendable {
+    case detailed = "Detailed"
     case standard = "Standard"
     case light = "Light"
     case minimal = "Minimal"
@@ -107,24 +108,22 @@ enum PerformancePreset: String, CaseIterable, Identifiable, Sendable {
 
     var summary: String {
         switch self {
-        case .standard: "Default resolution: live refresh every second, background system and process samples every 5 and 10 s, full process history."
-        case .light: "Coarser history at lower cost: live refresh every 2 s, background samples every 15 and 30 s, history for the 50 busiest processes, smaller caches."
+        case .detailed: "Finest history at the highest cost: live refresh every second, background system and process samples every 5 and 10 s, history for every process."
+        case .standard: "The defaults: live refresh every second, background system and process samples every 30 and 60 s, history for the 20 busiest processes."
+        case .light: "Lower cost: live refresh every 2 s, background samples every 1 and 2 minutes, history for the 20 busiest processes, smaller caches."
         case .minimal: "Lowest cost: live refresh every 5 s, system samples every minute, no background process or port sampling, no process history and no Summary digest. Background agent sessions, process events and process alerts stop while the panel is closed."
         }
     }
 
     func apply(to settings: inout CollectionSettings) {
         switch self {
-        case .standard:
+        case .detailed, .standard:
             settings.sampling.liveRefreshSeconds = 1
             settings.sampling.processNetworkRateEnabled = true
             settings.sampling.processNetworkRateSeconds = 5
-            settings.sampling.backgroundSystemInterval = 5
-            settings.sampling.backgroundProcessInterval = 10
             settings.sampling.backgroundNetworkInterval = 60
             settings.sampling.constrainedPowerMultiplier = 1
-            settings.history.recordProcessHistory = true
-            settings.history.processHistoryTopCount = 0
+            settings.recordingDetail = self == .detailed ? .detailed : .light
             settings.history.showInsightsDigest = true
             settings.sampling.memoryBudget = .standard
             settings.devTools.dockerLiveStats = true
@@ -132,12 +131,12 @@ enum PerformancePreset: String, CaseIterable, Identifiable, Sendable {
             settings.sampling.liveRefreshSeconds = 2
             settings.sampling.processNetworkRateEnabled = true
             settings.sampling.processNetworkRateSeconds = 10
-            settings.sampling.backgroundSystemInterval = 15
-            settings.sampling.backgroundProcessInterval = 30
+            settings.sampling.backgroundSystemInterval = 60
+            settings.sampling.backgroundProcessInterval = 120
             settings.sampling.backgroundNetworkInterval = 300
             settings.sampling.constrainedPowerMultiplier = 4
             settings.history.recordProcessHistory = true
-            settings.history.processHistoryTopCount = 50
+            settings.history.processHistoryTopCount = 20
             settings.history.showInsightsDigest = true
             settings.sampling.memoryBudget = .small
             settings.devTools.dockerLiveStats = false
@@ -163,6 +162,51 @@ enum PerformancePreset: String, CaseIterable, Identifiable, Sendable {
             preset.apply(to: &candidate)
             return candidate == settings
         }
+    }
+}
+
+/// How much is recorded while the Panel is closed: the Settings whose defaults became lighter in 2.0.
+struct RecordingDetail: Equatable, Sendable {
+    var systemInterval: TimeInterval?
+    var processInterval: TimeInterval?
+    /// Busiest processes kept per sample, 0 for all; nil when process history is off.
+    var processCount: Int?
+
+    /// The defaults up to 1.4.
+    static let detailed = Self(systemInterval: 5, processInterval: 10, processCount: 0)
+    /// The defaults since 2.0.
+    static let light = Self(systemInterval: 30, processInterval: 60, processCount: 20)
+}
+
+extension CollectionSettings {
+    var recordingDetail: RecordingDetail {
+        get {
+            RecordingDetail(systemInterval: sampling.backgroundSystemInterval, processInterval: sampling.backgroundProcessInterval,
+                            processCount: history.recordProcessHistory ? history.processHistoryTopCount : nil)
+        }
+        set {
+            sampling.backgroundSystemInterval = newValue.systemInterval
+            sampling.backgroundProcessInterval = newValue.processInterval
+            history.recordProcessHistory = newValue.processCount != nil
+            if let count = newValue.processCount { history.processHistoryTopCount = count }
+        }
+    }
+
+    /// Settings saved by 1.4 or earlier can lack keys that meant the defaults of that time. This writes those values
+    /// in, so a saved choice next to a missing key is not mixed with the lighter defaults.
+    static func addingEarlierDefaults(to data: Data, flat: Bool) -> Data {
+        guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return data }
+        let earlier = RecordingDetail.detailed
+        let sampling: [String: Any] = ["backgroundSystemInterval": earlier.systemInterval ?? 0, "backgroundProcessInterval": earlier.processInterval ?? 0]
+        let history: [String: Any] = ["processHistoryTopCount": earlier.processCount ?? 0]
+        if flat {
+            object.merge(sampling) { saved, _ in saved }
+            object.merge(history) { saved, _ in saved }
+        } else {
+            object["sampling"] = (object["sampling"] as? [String: Any] ?? [:]).merging(sampling) { saved, _ in saved }
+            object["history"] = (object["history"] as? [String: Any] ?? [:]).merging(history) { saved, _ in saved }
+        }
+        return (try? JSONSerialization.data(withJSONObject: object)) ?? data
     }
 }
 
@@ -289,6 +333,8 @@ struct PanelSettings: Codable, Equatable, Sendable {
     var launchAtLogin = false
     /// Last arranged Summary Tile order and spans; empty keeps the factory layout.
     var summaryLayout = SummaryLayoutSettings()
+    /// Titles of the sidebar groups shown collapsed; they still list the current Page.
+    var collapsedSidebarGroups = ["Work", "Environment"]
     /// Last used Panel or Standard Window frame, restored on the next open.
     var savedWindowFrame: SavedWindowFrame? = nil
 
@@ -296,7 +342,6 @@ struct PanelSettings: Codable, Equatable, Sendable {
         hoverDelay = min(max(hoverDelay, 0), 2)
         hoverGracePeriod = min(max(hoverGracePeriod, 0), 5)
         glassOpacity = min(max(glassOpacity, CollectionSettings.glassOpacityRange.lowerBound), CollectionSettings.glassOpacityRange.upperBound)
-        if !Capabilities.supportsNativeMenuBarIcons { showMenuBarItems = false }
         summaryLayout.validate()
         if let frame = savedWindowFrame, frame.width < 1 || frame.height < 1 {
             savedWindowFrame = nil
@@ -323,14 +368,15 @@ struct PanelSettings: Codable, Equatable, Sendable {
         showBackgroundProcesses = c.value(.showBackgroundProcesses, or: d.showBackgroundProcesses)
         launchAtLogin = c.value(.launchAtLogin, or: d.launchAtLogin)
         summaryLayout = c.value(.summaryLayout, or: d.summaryLayout)
+        collapsedSidebarGroups = c.value(.collapsedSidebarGroups, or: d.collapsedSidebarGroups)
         savedWindowFrame = c.value(.savedWindowFrame, or: d.savedWindowFrame)
     }
 }
 
 /// How often and how deeply metrics are collected. A nil interval turns that background collection off.
 struct SamplingSettings: Codable, Equatable, Sendable {
-    var backgroundSystemInterval: TimeInterval? = 5
-    var backgroundProcessInterval: TimeInterval? = 10
+    var backgroundSystemInterval: TimeInterval? = 30
+    var backgroundProcessInterval: TimeInterval? = 60
     var backgroundInventoryInterval: TimeInterval?
     /// Listening-port and connection sampling while the panel is closed, kept as value plus flag so turning it off
     /// remembers the interval.
@@ -371,8 +417,6 @@ struct SamplingSettings: Codable, Equatable, Sendable {
         if !S.constrainedPowerChoices.contains(constrainedPowerMultiplier) { constrainedPowerMultiplier = 1 }
         processNetworkRateSeconds = min(max(processNetworkRateSeconds, S.processNetworkRateRange.lowerBound), S.processNetworkRateRange.upperBound)
         if !S.fileActivityChoices.contains(fileActivitySeconds) { fileActivitySeconds = 5 }
-        if !Capabilities.supportsPrivilegedSampling { privilegedSampling = false }
-        if Capabilities.isSandboxed { backgroundInventoryInterval = nil }
     }
 
     init() {}
@@ -426,7 +470,7 @@ struct HistorySettings: Codable, Equatable, Sendable {
     /// Master switch for per-process history. The largest storage consumer; system history is unaffected.
     var recordProcessHistory = true
     /// Keeps only the busiest N processes (by CPU or by memory) in each stored snapshot; 0 keeps all of them.
-    var processHistoryTopCount = 0
+    var processHistoryTopCount = 20
     /// How long one-minute process rows are kept, capped by `retentionDays`.
     var processMinuteRetentionDays = 7
     /// The Summary "Last 24 hours" card. It only reads history (about a second of queries, at most every five minutes
@@ -539,12 +583,6 @@ struct SecuritySettings: Codable, Equatable, Sendable {
         if let interval = postureCheckInterval { postureCheckInterval = min(max(interval, 60), 86_400) }
         if let interval = persistencePollInterval { persistencePollInterval = interval.isFinite ? min(max(interval, 3600), 86_400) : 3600 }
         baselineRetentionCount = min(max(baselineRetentionCount, 1), 1000)
-        if !Capabilities.supportsPostureChecks { postureCheckInterval = nil }
-        if !Capabilities.supportsPersistenceWatching {
-            watchPersistence = false
-            persistencePollInterval = nil
-            persistenceEnrichmentEnabled = false
-        }
     }
 
     init() {}
@@ -587,7 +625,6 @@ struct AutomationSettings: Codable, Equatable, Sendable {
     var urlNavigationEnabled = true
 
     mutating func validate() {
-        if !Capabilities.supportsControlSocket { controlSocketEnabled = false }
     }
 
     init() {}

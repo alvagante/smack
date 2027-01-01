@@ -1,10 +1,9 @@
 import Foundation
 import IOKit
 
-#if !SMACK_APP_STORE
 /// Reads fan speeds from the System Management Controller through the `AppleSMC` user client (keys `FNum`,
-/// `F<n>Ac`, `F<n>Mn` and `F<n>Mx`). The interface is undocumented: any failure, including a sandbox refusing the connection, degrades
-/// to "no fans". Never compiled into the App Store build.
+/// `F<n>Ac`, `F<n>Mn` and `F<n>Mx`). The interface is undocumented: any failure degrades
+/// to "no fans".
 /// Not Sendable: `SystemCollector` owns it and calls it under its lock.
 final class SMCFanReader {
     /// Mirrors the kernel's `SMCParamStruct` (80 bytes); the padding fields keep Swift's layout identical to C's.
@@ -96,4 +95,3 @@ final class SMCFanReader {
         return result == kIOReturnSuccess && output.result == 0 ? output : nil
     }
 }
-#endif

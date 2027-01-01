@@ -12,15 +12,6 @@ enum HelperScriptResult: Equatable, Sendable {
     case failed(String)
 }
 
-#if SMACK_APP_STORE
-/// The App Store build has no helper; this stub keeps the controller free of conditional code.
-enum LegacyHelperInstaller {
-    static var isInstalled: Bool { false }
-    static var isCurrent: Bool { false }
-    static func terminalCommand(for action: HelperScriptAction) -> String { "" }
-    static func run(_ action: HelperScriptAction) async -> HelperScriptResult { .failed("Unavailable in the App Store build.") }
-}
-#else
 /// Installs the helper as a classic launch daemon for builds without Developer ID, where
 /// SMAppService refuses to register a daemon. The bundled script does the work as root; this
 /// type only asks macOS for an administrator password and runs it.
@@ -106,4 +97,3 @@ enum LegacyHelperInstaller {
         "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
     }
 }
-#endif

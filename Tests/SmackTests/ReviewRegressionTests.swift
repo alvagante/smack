@@ -219,7 +219,6 @@ private struct UncooperativeSection: BaselineSectionCollector {
     #expect(document.sections["posture"]?.error == "Section timed out")
 }
 
-#if !SMACK_APP_STORE
 @Test func reviewBaselineCLIRejectsTerminalEscapeInjection() async throws {
     let root = try obsTemporaryDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
@@ -259,9 +258,7 @@ private struct UncooperativeSection: BaselineSectionCollector {
     #expect(!failure.error.contains("\u{9b}"))
     #expect(failure.error.contains("\\u001b"))
 }
-#endif
 
-#if !SMACK_APP_STORE
 @Test func reviewBaselineWorkerProtocolAndProcessDeadline() async throws {
     let root = try obsTemporaryDirectory()
     defer { try? FileManager.default.removeItem(at: root) }
@@ -308,7 +305,6 @@ private struct UncooperativeSection: BaselineSectionCollector {
     for _ in 0..<50 where kill(pid, 0) == 0 { try await Task.sleep(for: .milliseconds(20)) }
     #expect(kill(pid, 0) == -1 && errno == ESRCH)
 }
-#endif
 
 @Test func reviewScheduledBaselineCollectsFreshListeners() async throws {
     let root = try obsTemporaryDirectory()

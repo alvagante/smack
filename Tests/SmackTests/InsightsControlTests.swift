@@ -50,8 +50,7 @@ private func utc() -> Calendar {
 private func respond(_ request: ControlRequest, _ fixture: Fixture, settings: CollectionSettings = CollectionSettings(),
                      scans: ScanCounter = ScanCounter(), reports: [ActivityEvent] = [], now: Date) async -> ControlResponse {
     await InsightsControl.response(request, history: fixture.repository,
-                                   sources: InsightsSources(settings: settings, supportsConnections: true),
-                                   supportsDestinations: true, supportsReports: true,
+                                   sources: InsightsSources(settings: settings),
                                    scan: { _ in scans.increment(); return TimelineSources.Result(events: reports, message: nil) },
                                    calendar: utc(), now: now)
 }
@@ -129,7 +128,6 @@ final class ScanCounter: @unchecked Sendable {
     #expect(response.records.first?.fields["topCPUProgram"] == "")
 }
 
-#if !SMACK_APP_STORE
 @Test func insightsCLISendsTheSectionAndPrintsItsColumns() async throws {
     let root = URL(fileURLWithPath: "/tmp/smack-in-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -161,4 +159,3 @@ final class ScanCounter: @unchecked Sendable {
     #expect(await run(["insights", "bogus"]).status == 2)
     #expect(await run(["insights", "disk", "--metric", "cpu"]).status == 2)
 }
-#endif

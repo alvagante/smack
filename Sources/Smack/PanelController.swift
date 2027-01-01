@@ -6,6 +6,12 @@ private final class FloatingPanel: NSPanel {
     override func cancelOperation(_ sender: Any?) { close() }
 }
 
+/// The interface shown in the window: the Pages and the titlebar controls.
+private struct PanelContent {
+    let page: NSHostingController<MonitorRootView>
+    let titleBar: NSTitlebarAccessoryViewController
+}
+
 @MainActor
 final class PanelController: NSObject, NSWindowDelegate {
     private let store: MonitorStore
@@ -26,8 +32,15 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let deferFrameSave: (@escaping @MainActor () -> Void) -> Void
     private let deferContentRemoval: (@escaping @MainActor () -> Void) -> Void
     private let onScreen: (NSWindow) -> Bool
-    private let hostingController: NSHostingController<MonitorRootView>
-    private let titleBarControls = NSTitlebarAccessoryViewController()
+    private let deferContentRelease: (@escaping @MainActor () -> Void) -> Void
+    /// Built by the first open and released a while after a close, so a Smack nobody looks at holds no interface.
+    private var content: PanelContent?
+    /// Counts closes, so a release scheduled by an earlier close leaves reopened content alone.
+    private var closeCount = 0
+    /// Called once the closed window's content is gone.
+    var onContentReleased: (() -> Void)?
+    /// Whether the window is closed and its content gone.
+    var isContentReleased: Bool { content == nil && !panel.isVisible && !panel.isMiniaturized }
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     private var globalClickMonitor: Any?
@@ -47,7 +60,6 @@ final class PanelController: NSObject, NSWindowDelegate {
     private var iconsSubscription: AnyCancellable?
     private var windowStyleSubscription: AnyCancellable?
     private let titleBarLayout = TitleBarLayout()
-    private var titleBarView: NSView?
 
     /// Initializes the panel controller with the necessary stores and audio player.
     ///
@@ -63,6 +75,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     ///   - deferFrameSave: Runs a frame save once a move or resize has had time to settle.
     ///   - deferContentRemoval: Takes the content out of a closed window once the close has finished, because the
     ///     close can come from a button inside that content.
+    ///   - deferContentRelease: Frees the content once the window has stayed closed long enough that the user is
+    ///     unlikely to return to the same place on a Page.
     ///   - isOnScreen: Whether the Standard Window can be seen now, which decides whether Live Data runs.
     init(
         store: MonitorStore,
@@ -79,6 +93,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         deferContentRemoval: @escaping (@escaping @MainActor () -> Void) -> Void = { remove in
             DispatchQueue.main.async { MainActor.assumeIsolated { remove() } }
         },
+        deferContentRelease: @escaping (@escaping @MainActor () -> Void) -> Void = { release in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 300) { MainActor.assumeIsolated { release() } }
+        },
         isOnScreen: @escaping (NSWindow) -> Bool = {
             PanelController.isOnScreen(isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized, occlusion: $0.occlusionState)
         }
@@ -93,26 +110,11 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.reduceMotion = reduceMotion
         self.deferFrameSave = deferFrameSave
         self.deferContentRemoval = deferContentRemoval
+        self.deferContentRelease = deferContentRelease
         onScreen = isOnScreen
         windowStyle = store.settingsStore.settings.panel.windowStyle
         panel = Self.makeWindow(windowStyle)
-        var close: () -> Void = {}
-        let rootView = MonitorRootView(
-            store: store,
-            nativeMenuBarStore: nativeMenuBarStore,
-            titleBarLayout: titleBarLayout,
-            onClose: { close() }
-        )
-        hostingController = NSHostingController(rootView: rootView)
         super.init()
-        close = { [weak self] in self?.close() }
-        titleBarControls.layoutAttribute = .right
-        let titleBarView = NSHostingView(rootView: rootView.titleBarControls(layout: titleBarLayout) { [weak self] width in
-            self?.titleBarView?.setFrameSize(NSSize(width: ceil(width), height: TitleBarLayout.height))
-        })
-        titleBarView.setFrameSize(NSSize(width: 400, height: TitleBarLayout.height))
-        titleBarControls.view = titleBarView
-        self.titleBarView = titleBarView
         configureWindow()
         setActivationPolicy(windowStyle.activationPolicy)
         glassModeSubscription = store.settingsStore.$settings
@@ -177,7 +179,6 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.minSize = NSSize(width: 720, height: 340)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
-        attachContent()
         let settings = store.settingsStore.settings.panel
         applyGlassMode(settings.glassMode)
         applyAppearance(settings.appearance)
@@ -185,27 +186,55 @@ final class PanelController: NSObject, NSWindowDelegate {
         updateTitleBarLayout()
     }
 
+    private func makeContent() -> PanelContent {
+        let rootView = MonitorRootView(
+            store: store,
+            nativeMenuBarStore: nativeMenuBarStore,
+            titleBarLayout: titleBarLayout,
+            onClose: { [weak self] in self?.close() }
+        )
+        let titleBar = NSTitlebarAccessoryViewController()
+        titleBar.layoutAttribute = .right
+        let titleBarView = NSHostingView(rootView: rootView.titleBarControls(layout: titleBarLayout) { [weak titleBar] width in
+            titleBar?.view.setFrameSize(NSSize(width: ceil(width), height: TitleBarLayout.height))
+        })
+        titleBar.view = titleBarView
+        titleBarView.setFrameSize(NSSize(width: 400, height: TitleBarLayout.height))
+        return PanelContent(page: NSHostingController(rootView: rootView), titleBar: titleBar)
+    }
+
     /// Puts the interface into the window. Called before every open, ahead of placing the window, because AppKit
     /// resizes a window to content it is given.
     private func attachContent() {
-        guard panel.contentViewController !== hostingController else { return }
-        panel.contentViewController = hostingController
-        panel.addTitlebarAccessoryViewController(titleBarControls)
+        let content = self.content ?? makeContent()
+        self.content = content
+        guard panel.contentViewController !== content.page else { return }
+        panel.contentViewController = content.page
+        panel.addTitlebarAccessoryViewController(content.titleBar)
     }
 
     private func detachContent(from window: NSWindow) {
         window.contentViewController = nil
-        if let index = window.titlebarAccessoryViewControllers.firstIndex(of: titleBarControls) {
+        if let content, let index = window.titlebarAccessoryViewControllers.firstIndex(of: content.titleBar) {
             window.removeTitlebarAccessoryViewController(at: index)
         }
     }
 
     /// SwiftUI keeps redrawing ticking views, such as a session timer or a clock with seconds, while their window is
-    /// closed. Outside a window they stop. The hosting controllers stay, and with them each Page's state.
+    /// closed. Outside a window they stop. The content itself stays a while, and with it each Page's state.
     private func detachContentIfClosed() {
         // A sheet belongs to the content that presented it; that content leaves with the next close.
         guard !panel.isVisible, !panel.isMiniaturized, panel.attachedSheet == nil else { return }
         detachContent(from: panel)
+    }
+
+    private func releaseContentIfClosed() {
+        detachContentIfClosed()
+        guard panel.contentViewController == nil else { return }
+        content = nil
+        store.releaseLiveData()
+        ApplicationIconCache.clear()
+        onContentReleased?()
     }
 
     /// Swaps in a window of the new style, reopening it if the old one was showing.
@@ -231,7 +260,6 @@ final class PanelController: NSObject, NSWindowDelegate {
             open()
         } else {
             reportVisible(false)
-            detachContentIfClosed()
         }
     }
 
@@ -519,7 +547,13 @@ final class PanelController: NSObject, NSWindowDelegate {
         updateStickButton()
         hoverTask?.cancel()
         reportVisible(false)
+        closeCount += 1
+        let close = closeCount
         deferContentRemoval { [weak self] in self?.detachContentIfClosed() }
+        deferContentRelease { [weak self] in
+            guard let self, self.closeCount == close else { return }
+            self.releaseContentIfClosed()
+        }
     }
 
     func windowDidMove(_ notification: Notification) {

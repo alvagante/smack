@@ -10,13 +10,11 @@ Smack is a monitor: its own CPU, memory and disk footprint is part of the produc
 
 ```bash
 swift test --no-parallel                                   # full suite; CI runs it serially
-swift build -Xswiftc -DSMACK_APP_STORE --product Smack     # the App Store flavor must still compile
-Scripts/build-app.sh && open dist/Smack.app               # direct app bundle; needs full Xcode
+Scripts/build-app.sh && open dist/Smack.app               # app bundle; needs full Xcode
 ```
 
 - Swift 6, macOS 15+, Swift Testing (`@Test`, `#expect`). No third-party dependencies; don't add any.
 - Targets: `Smack` (app), `SmackIPC` (shared types and socket protocol), `SmackCLI`, `SmackHelper` (root daemon).
-- Direct-only code goes behind `#if !SMACK_APP_STORE`. Capabilities per flavor live in `Capabilities.swift`.
 - Run one copy of Smack at a time: two instances fight over the helper and the control socket.
 - Opt-in tests are gated by `SMACK_*` environment variables (benchmarks, live system checks, UI previews). CI also runs the release performance budgets: `SMACK_PERFORMANCE_BUDGETS=1 SMACK_AGENT_BENCHMARK=1 swift test -c release --filter <test>`. A budget exceeded by up to 50% only warns (`PerformanceBudget`); beyond that CI fails.
 
@@ -92,12 +90,16 @@ _Avoid_: Setup assistant, welcome screen, wizard
 One destination shown in the Panel, such as Summary, a Resource Insight, a Detail Page, or an inventory page.
 _Avoid_: Screen, tab, route
 
+**Page Tab**:
+One of the views sharing a Page because they show the same subject: Disk (Activity, Space) and History (Charts, Insights). The sidebar lists the Page once; switching tabs is not a step in Page History.
+_Avoid_: Subpage, segment
+
 **Detail Page**:
 A Page about one Application or one Process, organized in tabs.
 _Avoid_: Inspector, info view
 
 **Page Category**:
-One group of Pages (Performance, Health, Activity, Work, Environment, Smack), shared by the sidebar sections and the Summary tiles. Each owns a hue range and each of its Pages a shade of it, used for that Page's icon everywhere.
+One group of Pages (Performance, Health, Activity, Work, Environment, Smack), shared by the collapsible sidebar groups and the Summary tiles. Each owns a hue range and each of its Pages a shade of it, used for that Page's icon everywhere.
 _Avoid_: Section, group
 
 **Summary Tile**:
@@ -117,7 +119,7 @@ The stack of previously visited Pages behind the Previous page button, cleared o
 _Avoid_: Back stack, breadcrumbs (which belong to the Storage Explorer)
 
 **Resource Insight**:
-The Page for one resource (CPU, Memory, Network, Disk Activity): a large live or historical chart above its heaviest processes.
+The Page for one resource (CPU, Memory, Network, the Activity tab of Disk): a large live or historical chart above its heaviest processes.
 _Avoid_: Resource detail, drilldown
 
 **Native Menu-Bar Item**:
@@ -220,7 +222,7 @@ Live receive and send throughput of one process or Application; never stored in 
 _Avoid_: Network Activity (system-wide), bandwidth
 
 **Unavailable**:
-A metric the system or sandbox does not expose; shown as "Unavailable", never as zero.
+A metric the system does not expose; shown as "Unavailable", never as zero.
 _Avoid_: Zero, N/A, missing
 
 ### Collection and history
@@ -248,6 +250,10 @@ _Avoid_: TTL, refresh interval
 **Background Collection**:
 Metric sampling performed while the Panel is not visible, according to user-configured intervals.
 _Avoid_: Background usage
+
+**Background Relaunch**:
+Smack replacing itself with a fresh copy that has no window, five minutes after the window closed, to give back the memory the interface used.
+_Avoid_: Restart helper, respawn
 
 **Historical Data**:
 Previously collected metric samples and Activity Events retained for later inspection, including across restarts.
@@ -383,7 +389,7 @@ An AI Agent's recorded session, browsed from its original Transcript files by ag
 _Avoid_: Archive (Smack does not copy transcripts), History (reserved for collected metrics and Activity Events).
 
 **Session Timeline**:
-One Agent Session's Transcript and observed processes in time order on lanes (prompts, answers, thinking, commands, MCP, files, web, tools, subagents, context, processes), live while the session runs and replayed from History afterwards.
+One Agent Session's Transcript and observed processes in time order on lanes (prompts, answers, thinking, commands, MCP, files, web, tools, subagents, context, processes), live while the session runs and replayed from History afterwards. Expanded, it fills the window below the title bar and beside the sidebar until it is collapsed or left.
 _Avoid_: Timeline alone (the Activity Timeline), trace, log
 
 **Event Details**:
@@ -394,23 +400,11 @@ _Avoid_: Inspector, details pane
 One category of the user's home browsed as a unit: dotfiles, XDG configuration, preferences, application support, launch agents, app and group containers, or Library.
 _Avoid_: Folder, location
 
-### Safety and distribution
+### Safety
 
 **Confirmed Action**:
 A state-changing operation (signal, uninstall, package or container action, Startup Item toggle) that shows its exact targets and re-validates them right before acting.
 _Avoid_: Command, operation
-
-**Distribution Flavor**:
-A build variant with a fixed set of capabilities: the Direct Build or the App Store Build.
-_Avoid_: Edition, version
-
-**Direct Build**:
-The Developer ID or self-signed flavor, with every feature, including the Privileged Helper and all local environment pages.
-_Avoid_: Full version, pro
-
-**App Store Build**:
-The sandboxed flavor: no Privileged Helper, Native Menu-Bar Items, Network Ports, Startup Items, Profiling Runs, Terminate or Force Kill, and no local environment pages.
-_Avoid_: Lite, sandbox mode
 
 ### Settings
 
@@ -419,11 +413,11 @@ A persisted user choice that changes what Smack collects, keeps, or shows.
 _Avoid_: Preference, option, config
 
 **Settings Pane**:
-One sidebar entry of Settings, holding every Setting for one feature.
+One group of Settings holding every Setting for one feature: an app pane, listed in App settings, or a page pane, opened by the Settings button of its Pages.
 _Avoid_: Tab, card, page
 
 **Performance Preset**:
-A named set (Standard, Light, Minimal) of the Settings that drive Smack's own CPU, memory and disk use. Never stored: Settings shows the preset the current values match, or Custom.
+A named set (Detailed, Standard, Light, Minimal) of the Settings that drive Smack's own CPU, memory and disk use. Never stored: Settings shows the preset the current values match, or Custom.
 _Avoid_: Profile (a Profiling Run or a configuration profile), mode
 
 **Show on Summary**:
@@ -436,31 +430,37 @@ _Avoid_: Sub-option, advanced setting
 
 ## Populating Settings
 
-Settings mirrors macOS System Settings: a sidebar of Settings Panes, each a grouped form of sections and rows. The building blocks and the step-by-step for adding a row are in the header comment of `Sources/Smack/Views/SettingsView.swift`.
+A Settings Pane is a grouped form of sections and rows, as in macOS System Settings. The building blocks and the step-by-step for adding a row are in the header comment of `Sources/Smack/Views/SettingsView.swift`.
 
-**Where a Setting goes.** Pick the pane by the feature it serves, so one feature's cost can be read and switched off in one place. Panes mirror Summary:
+**Where a Setting goes.** Next to the Page it changes. Every Page has one Settings button, last in its header, that shows its Settings Pane over the Page (`AppRoute.settingsPane`). App settings holds only the app panes, and links to the page panes, so a hidden Page's Settings stay reachable:
 
-| Pane | Owns |
+| App pane | Owns |
 | --- | --- |
 | General | How the Panel opens, sound, login, quit |
-| Appearance | Display-only choices: glass, opacity, chart markers |
+| Appearance | Display-only choices: glass, opacity, title bar |
 | Performance | The Performance Preset, Live Refresh, Battery Slowdown, Memory Budget, Inventory Cache |
-| System | Background system sampling; system events |
-| Processes | Process list scope, background process sampling and inventories, process history, process events, File Activity length |
-| Network | Network Rate, background listening-port sampling, network and connection events |
-| Security | Posture checks, persistence monitoring, security and Startup Item events |
-| Development | Dev servers (Show on Summary, background collection, terminal, editor), Development Environments, Homebrew |
-| Docker | Show on Summary, refresh, live statistics |
-| AI Agents | Show on Summary, agents to look for, custom folders, session events, command line reveal and transcript reading |
-| Other Pages | Show on Summary for Installed Apps and User Home |
-| Alerts | Evaluation master switch, rules, alert events |
-| Activity Timeline | The recording master switch, retention and row cap; per-feature event switches live in each feature pane |
-| Historical Data | Retention, resolution, size limit, Storage Usage, compaction, export and delete |
+| Historical Data | Retention, resolution, size limit, Storage Usage, compaction, export and delete (also opened by History) |
+| Alerts | Evaluation master switch, rules |
 | Automation | CLI socket, App Intents, URL navigation |
 | Privileged Helper | Superuser Sampling and the helper's install state |
 | About | Version, author, license |
 
-A feature pane reads top to bottom as: Show on Summary (environment pages only), what is collected while the Panel is open, what is collected while it is closed, what is kept as history, and a final "Record on the Activity Timeline" section. A Setting appears in exactly one pane; other panes point to it in a footer instead of repeating it. Add a pane only for a new Summary feature or when at least three Settings share a concern no pane covers. Keep panes grouped in the sidebar as Panel (General, Appearance, Performance), Monitoring (System, Processes, Network, Security), Local environment (Development, Docker, AI Agents, Other Pages), Data (Alerts, Activity Timeline, Historical Data), Integrations (Automation, Privileged Helper), About.
+| Page pane | Owns |
+| --- | --- |
+| Summary | The Last 24 hours card; which Pages are hidden, as links |
+| System metrics | Background system sampling (CPU, GPU, Memory, Disk Activity, Storage, Thermal State, Battery, System details) |
+| Applications | Process list scope, background process sampling and inventories, process history, File Activity length |
+| Network | Network Rate, background listening-port sampling (also Connections) |
+| Security | Posture checks, persistence monitoring (also Startup items and Baselines) |
+| Timeline | The recording master switch, which events are recorded, retention, row cap and read limit, unified log range |
+| Projects | Show page, Project Folders, scan depth |
+| Documents | Saved folders |
+| Dev servers | Show page, background collection, terminal, editor |
+| Docker | Show page, refresh, live statistics |
+| AI agents | Show page, agents to look for, custom folders, command line reveal and transcript reading |
+| Homebrew, Dev environments, User home, Installed apps | Show page |
+
+A page pane reads top to bottom as: Show page (environment pages only), what is collected while the Panel is open, what is collected while it is closed, then what is kept as history. A Setting appears in exactly one pane; other panes point to it in a footer instead of repeating it. Add an app pane only when at least three Settings affect all of Smack and no pane covers them.
 
 A Setting a Performance Preset sets must be added to `PerformancePreset.apply`, or left out on purpose; Security and Activity Timeline Settings stay out, because switching them off trades away coverage rather than resolution.
 
@@ -478,7 +478,6 @@ A Setting a Performance Preset sets must be added to `PerformancePreset.apply`, 
 
 **Behavior rules.**
 - Dependent Settings appear only while their parent is on; they keep their value while hidden.
-- Hide, never disable, a row or pane the current Distribution Flavor cannot support.
 - Display-only Settings save without restarting collection; collection Settings restart it.
 - Every new Setting has a default, a valid range clamped on load, and a value for older saved settings that lack it.
 - Destructive buttons (Delete, Quit) go in the last section of their pane; those that destroy data confirm before acting.

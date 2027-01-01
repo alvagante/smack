@@ -326,6 +326,7 @@ private struct HistorySeries: Identifiable {
 }
 
 struct HistoryView: View {
+    @Environment(\.isOnScreen) private var isOnScreen
     @ObservedObject var store: MonitorStore
     @ObservedObject var model: HistoryViewModel
     /// The Historical Data page lists every program. A detail page locks the subject and hides that list.
@@ -367,7 +368,7 @@ struct HistoryView: View {
 
     private var header: some View {
         DetailPageHeader(padding: MonitorStyle.spacing) {
-            ResourceTitle(title: "Historical Data", systemImage: "clock.arrow.circlepath", color: AppRoute.history.tint, subtitle: showing)
+            ResourceTitle(title: "History", systemImage: "clock.arrow.circlepath", color: AppRoute.history.tint, subtitle: showing)
         } actions: {
             EmptyView()
         } overview: {
@@ -390,11 +391,23 @@ struct HistoryView: View {
 
     @ViewBuilder private var controls: some View {
         if showsHeader {
-            HStack(spacing: 8) {
-                subjectControls
-                metricScroller
-                chartToggles
-                rangePicker
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    subjectControls
+                    Spacer(minLength: 0)
+                    metricChips.fixedSize()
+                    chartToggles
+                    rangePicker
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        subjectControls
+                        Spacer(minLength: 0)
+                        chartToggles
+                        rangePicker
+                    }
+                    metricScroller
+                }
             }
         } else {
             // The detail page is narrower than Historical Data, and the instance label is long.
@@ -423,21 +436,22 @@ struct HistoryView: View {
 
     /// Nine system metrics do not fit next to the toggles at the minimum panel width, so the chips scroll.
     private var metricScroller: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if model.plotsProcesses {
-                    ForEach(ProcessMetric.allCases, id: \.self) { metric in
-                        metricChip(metric, enabled: model.enabledProcessMetrics.contains(metric), points: model.processPoints[metric]) { model.toggle(metric) }
-                    }
-                } else {
-                    ForEach(SystemMetric.allCases) { metric in
-                        metricChip(metric, enabled: model.enabledMetrics.contains(metric), points: model.systemPoints[metric]) { model.toggle(metric) }
-                    }
+        ScrollView(.horizontal, showsIndicators: false) { metricChips }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var metricChips: some View {
+        HStack(spacing: 8) {
+            if model.plotsProcesses {
+                ForEach(ProcessMetric.allCases, id: \.self) { metric in
+                    metricChip(metric, enabled: model.enabledProcessMetrics.contains(metric), points: model.processPoints[metric]) { model.toggle(metric) }
+                }
+            } else {
+                ForEach(SystemMetric.allCases) { metric in
+                    metricChip(metric, enabled: model.enabledMetrics.contains(metric), points: model.systemPoints[metric]) { model.toggle(metric) }
                 }
             }
         }
-        .defaultScrollAnchor(.trailing, for: .alignment)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var chartToggles: some View {
@@ -858,7 +872,7 @@ struct HistoryView: View {
     private func programSummary(_ program: HistoricalProgram) -> Text {
         let minutes = model.visibleSpan / 60
         switch model.sort {
-        case .recent: return Text(program.lastSeen, style: .relative)
+        case .recent: return TickingDate.text(program.lastSeen, style: .relative, isOnScreen: isOnScreen)
         case .cpu: return Text("avg \(Formatting.percent(program.cpuTotal / minutes))")
         case .memory: return Text("avg \(Formatting.bytes(UInt64(max(0, program.memoryTotal / minutes))))")
         case .disk: return Text(Formatting.bytes(UInt64(max(0, program.diskBytes))))
@@ -995,7 +1009,7 @@ private struct SpikeAttributionStrip: View {
                 }
             }
             if !processHistory {
-                Text("Process history is off (Settings > Processes), so recent windows have no programs to attribute.")
+                Text("Process history is off (Applications > Settings), so recent windows have no programs to attribute.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if !attribution.unattributable.isEmpty {
@@ -1042,7 +1056,7 @@ struct SubjectHistoryChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !settings.settings.history.recordProcessHistory {
-                Text("Process history is off (Settings > Processes), so this chart has no samples.")
+                Text("Process history is off (Applications > Settings), so this chart has no samples.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             HistoryView(store: store, model: model, showsProgramList: false, showsHeader: false)

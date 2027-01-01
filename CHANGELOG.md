@@ -2,6 +2,39 @@
 
 All notable changes to Smack are documented in this file.
 
+## [Unreleased]
+
+Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Settings > About, in `smack status` and in baselines.
+
+### Removed
+
+- **App Store Build:** the sandboxed build variant, its compile flag, entitlements and workflow are gone. It was never distributed. Nothing changes in the released app; exports and `smack status` still report `flavor` as `direct`. No cost.
+
+### Changed
+
+- **Disk and History pages:** Disk Activity and Storage are now one Disk page with Activity and Space tabs, and Historical data and Insights one History page with Charts and Insights tabs. Summary tiles and `smack://` links open the right tab. Volumes appear only under Space.
+- **Less to scroll through:** Summary tiles are as tall as their content needs, Timeline's controls take two rows with dates and sources behind buttons, Homebrew packages have one menu, and Dev servers cards are shorter.
+- **Figures shown once:** AI agent sessions no longer repeat uptime, CPU, memory and event counts next to where they are already shown, and prompt titles leave out agent markup.
+- **Application and process pages:** sections have the same names and order, and charts where nothing happened are named in one line.
+- **Grouped lists:** temperature sensors that differ only by number are one row with the hottest reading, security checks that could not be read are listed last with their advice given once, and Dev environments lists installations instead of hiding them in a menu.
+- **Session Timeline over the whole window:** an Expand button (or the E key) hides everything around a running or saved session's timeline except the title bar and the sidebar, so its lanes and event details have room. Collapse, or leaving the session, brings the rest back. No cost.
+- **Settings next to what they change:** every page now has one Settings button, last in its header (⇧⌘,), that opens its Settings over the page. App settings keeps only what affects all of Smack, and links to each page's Settings, including hidden pages. Which events the Timeline records is set in one place, the Timeline's Settings. No Setting was removed and no value changes. No cost.
+- **Sections grouped on application and process pages:** they are grouped as In use now, Origin and security, and Diagnose. Click a heading to collapse its group; your choice is remembered. No cost.
+- **Sidebar groups collapse:** click a heading to collapse its pages; the current page and the number of pages stay visible. Work and Environment start collapsed, and your choice is remembered. Headings are darker, so they are easier to read. No cost.
+- **Lighter recording while closed:** by default Smack now records the system every 30 s and the 20 busiest processes (by CPU or memory) every 60 s, instead of every 5 and 10 s for all processes. If your recording Settings were still the 1.4 defaults they move to these, and Summary says so once with a button to keep detailed history; Settings changed by hand stay. This is a deliberate exception to upgrades changing nothing. Processes that start and exit between two samples are not seen, alerts can come up to a minute later while closed, and process history is also kept once a minute while the window is open. Cost: one system sample in six and one process sample in six of before; measured numbers will follow.
+- **Performance Presets:** Detailed is the 1.4 recording, Standard the new default, and Light now samples every 1 and 2 minutes for the 20 busiest processes. Settings saved from the old Light preset keep their values and show as Custom.
+- **Interface freed when closed:** the window's content is built on the first open, so starting Smack at login builds none, and it is freed once the window has been closed for five minutes. Reopening sooner finds the Page as it was; later, the same Page opens afresh, without its scroll position, search text or Profiling Run output. No cost while closed beyond one timer per close. Measured closed for 10 minutes: 0.57% of one core and 129 MB before the release, 0.31% and 119 MB after it. With the lighter recording (preview.7, after opening nearly every page): 0.09% and 149 MB. Saved baselines, live chart points and application icons are dropped at the same time, so charts start empty on the next open (preview.11: 140 MB). Smack then restarts itself without a window (Background Relaunch), because macOS keeps the interface's memory for as long as the process runs: 23 MB and 0.07% of one core when the window was never opened (preview.12, 12 minutes). The Page you were on and the Agent Sessions' footprints carry over; recording pauses for a second or two, and alert conditions that were building up start over. It waits while a Homebrew, Docker, uninstall or baseline operation runs, or while a Storage Scan is running or its result is kept. Details in docs/development/measurements/release-foreground-20270101.md.
+
+### Fixed
+
+- **Codex sessions listed as "Untitled session":** the title now comes from the first prompt even when Codex writes its long instructions before it. Cost: only while saved sessions are on screen, and only for files with no title in their first 128 KB, one more read of up to 128 KB each, reused for the Inventory Cache period; at most 5 MB for the 40 sessions in History. Without a prompt there, as when the file starts with a compacted history, a session another agent started is listed as "Subagent session".
+- **Session Timeline cut off above its details:** with the event details under the chart, the lanes, ruler and overview no longer get squeezed out of view, and the chart no longer takes clicks meant for the toolbar above it. When space is short the token and CPU graph gives way to the lanes, and lane counts no longer cover the lane names.
+- **Docker with the engine off:** the page shows Docker's one-line error instead of its whole raw reply.
+- **Timeline date fields:** they follow the chosen range instead of always starting at the last 24 hours.
+- **Battery Health:** shows the recorded maximum capacity when macOS gives no condition, instead of Unavailable above a known percentage.
+- **Background samples redrawing a hidden Page:** while the window is open but out of sight, new samples no longer tell its Page to update; it catches up once when shown. Alerts, Historical Data and the CLI are unaffected. No cost.
+- **CPU use with the window out of sight:** the clock, Agent Session uptimes and relative dates hold still while the window is minimized, covered or on another Space. It now takes about 0.13% of one core there (5 minutes minimized), against about 9% in a 20-second check of 1.4.1.
+
 ## [1.4.1] - 2027-01-01
 
 ### Fixed

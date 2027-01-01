@@ -3,10 +3,12 @@ import AppKit
 import SwiftUI
 
 @MainActor
-private enum ApplicationIconCache {
+enum ApplicationIconCache {
     private static let images: NSCache<NSString, NSImage> = {
         NSCache<NSString, NSImage>()
     }()
+
+    static func clear() { images.removeAllObjects() }
 
     private static func key(_ path: String) -> NSString {
         let bundle = URL(fileURLWithPath: path)

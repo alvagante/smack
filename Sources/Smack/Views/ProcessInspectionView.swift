@@ -25,17 +25,12 @@ struct ProcessInspectionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !Capabilities.supportsProfiling {
-                Text("This inspection is unavailable in the App Store build.").foregroundStyle(.secondary)
-            } else {
-                controls
-                if loading { ProgressView(tab == .fileActivity ? captureProgress : "Inspecting process…").controlSize(.small) }
-                if let message { Text(message).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
-                content
-            }
+            controls
+            if loading { ProgressView(tab == .fileActivity ? captureProgress : "Inspecting process…").controlSize(.small) }
+            if let message { Text(message).font(.callout).foregroundStyle(.orange).textSelection(.enabled) }
+            content
         }
         .task(id: "\(process.id)#\(tab.rawValue)#\(refresh)#\(severity)#\(live)#\(capture)") {
-            guard Capabilities.supportsProfiling else { return }
             await load()
         }
     }
@@ -205,7 +200,7 @@ struct ProcessInspectionView: View {
                       isCurrent: { ProcessInspection.isCurrent(identity) },
                       segment: { await controller.captureFileActivity(identity: identity) },
                       progress: { segment = $0 }) else {
-                message = "Enable superuser sampling in Settings › Privileged Helper and update the helper to capture file activity."
+                message = "Enable superuser sampling in App settings › Privileged Helper and update the helper to capture file activity."
                 return
             }
             guard !Task.isCancelled else { return }
