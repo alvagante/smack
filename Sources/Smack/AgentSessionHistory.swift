@@ -88,12 +88,11 @@ final class AgentSessionsModel: ObservableObject {
     private(set) var sessions: [AgentSession] = []
     private(set) var history = AgentSessionHistory()
     let updates = PanelUpdates()
-    /// Explicit, because Combine keeps one publisher per object only for classes with `@Published` properties.
-    /// `nonisolated(unsafe)`: the protocol asks for it outside the main actor; it is only sent from `updates`.
-    nonisolated(unsafe) let objectWillChange = ObservableObjectPublisher()
+    /// The only published value, so Combine keeps one `objectWillChange` for the class; counts the announcements.
+    @Published private var announcements = 0
 
     init() {
-        updates.announce = { [weak self] in self?.objectWillChange.send() }
+        updates.announce = { [weak self] in self?.announcements += 1 }
     }
 
     var liveCount: Int { sessions.lazy.filter { $0.endedAt == nil }.count }
