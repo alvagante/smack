@@ -227,6 +227,13 @@ struct DockerMonitorTests {
         }
     }
 
+    @Test func stoppedEngineShowsItsErrorNotTheWholeReply() {
+        let reply = #"{"ID":"","Containers":0,"ServerErrors":["Cannot connect to the Docker daemon. Is it running?"],"ClientInfo":{"Debug":false}}"#
+        let result = CommandRunner.Result(status: 1, output: reply, error: "errors pretty printing info")
+        let error = #expect(throws: DockerCollectionError.self) { try DockerCollector.checked(result) }
+        #expect(error?.message == "Cannot connect to the Docker daemon. Is it running?")
+    }
+
     @Test func inspectionRejectsFailurePartialAndMalformedOutput() async {
         let target = DockerInspectionTarget(kind: .container, identifier: "missing", name: "Missing")
         for result in [CommandRunner.Result.unavailable("No such container"),

@@ -44,6 +44,18 @@ private struct MeasuredTimeline<Content: View>: View {
 }
 
 
+@Test func timelineKeepsAReadableSizeAboveItsDetails() {
+    func detail(_ wanted: CGFloat, _ total: CGFloat) -> CGFloat {
+        TimelineResizablePanes<EmptyView, EmptyView>.detailSize(wanted: wanted, total: total, vertical: true)
+    }
+    #expect(detail(220, 800) == 220)
+    #expect(detail(700, 800) == 510, "the timeline keeps 290 points")
+    #expect(detail(10, 800) == 120)
+    #expect(detail(220, 340) == 120, "short of room, the details give way first")
+    #expect(detail(220, 200) == 80)
+    #expect(detail(220, 50) == 0)
+}
+
 @Test @MainActor func timelineFirstAndLastFollowVisibleLanes() async throws {
     let files = MemoryTranscriptFiles()
     files.set("/t.jsonl", claudeTranscript)

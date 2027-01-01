@@ -73,7 +73,7 @@ final class TimelineViewModel: ObservableObject {
     @Published var useHelper = false
     @Published var sourceMessage: String?
     @Published var selectedEvent: ActivityEvent?
-    @Published var customStart = Date().addingTimeInterval(-86_400)
+    @Published var customStart = Date().addingTimeInterval(-TimelineRange.hour1.interval)
     @Published var customEnd = Date()
     @Published var sourceRevision = 0
     @Published var sourceFilter = "All"
@@ -83,13 +83,19 @@ final class TimelineViewModel: ObservableObject {
     @Published var checkedFiles: Set<String> = []
     @Published var scanningFiles = false
 
-    func select(range: TimelineRange) {
+    /// The date fields follow the chosen range, so they never describe another interval than the list.
+    func select(range: TimelineRange, now: Date = Date()) {
         customWindow = nil
         self.range = range
+        let window = window(now: now)
+        customStart = window.start
+        customEnd = window.end
     }
 
     func open(window: DateInterval) {
         customWindow = window
+        customStart = window.start
+        customEnd = window.end
     }
 
     func applyCustomWindow() {

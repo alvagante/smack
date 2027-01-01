@@ -160,8 +160,8 @@ struct BatteryView: View {
         let capacity = model.history?.daily?.last { $0.maximumCapacityPercent != nil }?.maximumCapacityPercent
         return [
             ResourceStat(title: "Time remaining", systemImage: "clock", value: Formatting.duration(battery.timeRemaining)),
-            ResourceStat(title: "Health", systemImage: "heart", value: battery.health ?? "Unavailable",
-                         detail: capacity.map { "\(Int($0))% capacity" }, help: "Maximum capacity relative to when the battery was new.", color: .pink),
+            ResourceStat(title: "Health", systemImage: "heart", value: battery.health ?? capacity.map { "\(Int($0))%" } ?? "Unavailable",
+                         detail: capacity.map { battery.health == nil ? "of original capacity" : "\(Int($0))% capacity" }, help: "Maximum capacity relative to when the battery was new.", color: .pink),
             ResourceStat(title: "Cycle count", systemImage: "arrow.trianglehead.2.clockwise.rotate.90",
                          value: battery.cycleCount.map(String.init) ?? "Unavailable", color: .teal),
         ]

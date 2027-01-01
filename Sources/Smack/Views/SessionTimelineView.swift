@@ -132,25 +132,36 @@ struct TimelineResizablePanes<Main: View, Detail: View>: View {
     var body: some View {
         GeometryReader { geometry in
             let total = vertical ? geometry.size.height : geometry.size.width
-            let minimumMain: CGFloat = vertical ? 120 : 300
-            let minimumDetail: CGFloat = vertical ? 120 : 240
-            let maximumDetail = max(0, total - handleSize - minimumMain)
-            let detailSize = min(maximumDetail, max(min(minimumDetail, maximumDetail), vertical ? verticalDetail : horizontalDetail))
+            let detailSize = Self.detailSize(wanted: vertical ? verticalDetail : horizontalDetail,
+                                             total: total - handleSize, vertical: vertical)
             let layout = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
             layout {
                 main.frame(width: vertical ? nil : max(0, total - handleSize - detailSize),
-                           height: vertical ? max(0, total - handleSize - detailSize) : nil)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                           height: vertical ? max(0, total - handleSize - detailSize) : nil, alignment: .top)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .clipped()
-                handle(total: total, minimumMain: minimumMain, minimumDetail: minimumDetail, current: detailSize)
+                    .contentShape(Rectangle()) // clipping alone leaves the overflow clickable over the toolbar
+                handle(total: total, current: detailSize)
                 detail.frame(width: vertical ? nil : detailSize, height: vertical ? detailSize : nil)
                     .clipped()
+                    .contentShape(Rectangle())
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func handle(total: CGFloat, minimumMain: CGFloat, minimumDetail: CGFloat, current: CGFloat) -> some View {
+    /// The details' size within `total`: what the user dragged to, leaving the timeline a readable size. When both
+    /// cannot have that, the details keep their own minimum and the timeline shrinks.
+    nonisolated static func detailSize(wanted: CGFloat, total: CGFloat, vertical: Bool) -> CGFloat {
+        let readableMain: CGFloat = vertical ? 290 : 300
+        let minimumDetail: CGFloat = vertical ? 120 : 240
+        let smallestMain: CGFloat = vertical ? 120 : 300
+        let room = max(0, total - smallestMain)
+        let maximum = max(min(minimumDetail, room), total - readableMain)
+        return min(maximum, max(min(minimumDetail, maximum), wanted))
+    }
+
+    private func handle(total: CGFloat, current: CGFloat) -> some View {
         let active = hovering || dragStart != nil
         return ZStack {
             RoundedRectangle(cornerRadius: 4).fill(Color.accentColor.opacity(active ? 0.18 : 0.001))
@@ -164,8 +175,7 @@ struct TimelineResizablePanes<Main: View, Detail: View>: View {
             .onChanged { value in
                 if dragStart == nil { dragStart = current }
                 let delta = vertical ? value.translation.height : value.translation.width
-                let maximum = max(0, total - handleSize - minimumMain)
-                let size = min(maximum, max(min(minimumDetail, maximum), (dragStart ?? current) - delta))
+                let size = Self.detailSize(wanted: (dragStart ?? current) - delta, total: total - handleSize, vertical: vertical)
                 if vertical { verticalDetail = size } else { horizontalDetail = size }
             }
             .onEnded { _ in dragStart = nil })
@@ -485,7 +495,7 @@ private struct TimelineStage: View {
                     .overlay(alignment: .topLeading) { tooltip(layout) }
             }
         }
-        .frame(minHeight: 220, maxHeight: .infinity)
+        .frame(minHeight: 70, maxHeight: .infinity)
         .background(GeometryReader { geometry in
             Color.clear
                 .onAppear { size = geometry.size }
@@ -702,7 +712,7 @@ enum TimelineRenderer {
             context.draw(icon, in: CGRect(x: 8, y: y + lane.height / 2 - 7, width: 14, height: 14))
             context.draw(Text(lane.lane.rawValue).font(.system(size: 11, weight: .semibold)).foregroundStyle(.primary),
                          at: CGPoint(x: 28, y: y + lane.height / 2), anchor: .leading)
-            context.draw(Text((scene.laneCounts[lane.lane] ?? 0).formatted()).font(.system(size: 9).monospacedDigit()).foregroundStyle(.secondary),
+            context.draw(Text((scene.laneCounts[lane.lane] ?? 0).formatted(.number.notation(.compactName))).font(.system(size: 9).monospacedDigit()).foregroundStyle(.secondary),
                          at: CGPoint(x: gutter - 8, y: y + lane.height / 2), anchor: .trailing)
         }
         context.stroke(Path { $0.move(to: CGPoint(x: 0, y: ruler)); $0.addLine(to: CGPoint(x: size.width, y: ruler)) },
@@ -1052,7 +1062,7 @@ struct TimelineInspector: View {
                 shortcut("Drag the ruler, ⇧-drag", "Zoom into a range")
                 shortcut("Double-click", "Fit, or zoom to an event")
                 shortcut("← →", "Previous or next event")
-                shortcut("F · L · Esc", "Fit · follow live · clear")
+                shortcut("F · L · E · Esc", "Fit · follow live · fill the window · clear")
             }
             .font(.caption)
         }

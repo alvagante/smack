@@ -258,12 +258,19 @@ struct DockerCollector: Sendable {
         try output.split(whereSeparator: \.isNewline).map { try JSONDecoder().decode(T.self, from: Data($0.utf8)) }
     }
 
+    /// With the engine off, `docker info` fails but still prints its whole JSON reply; only its errors are worth showing.
+    private static func serverErrors(_ output: String) -> String? {
+        struct Reply: Decodable { let ServerErrors: [String]? }
+        guard let errors = (try? JSONDecoder().decode(Reply.self, from: Data(output.utf8)))?.ServerErrors, !errors.isEmpty else { return nil }
+        return errors.joined(separator: " ")
+    }
+
     static func checked(_ result: CommandRunner.Result) throws -> String {
         guard result.status == 0, !result.timedOut, !result.truncated, !result.cancelled else {
             let message = result.timedOut ? "Docker request timed out." :
                 result.truncated ? "Docker output exceeded the collection limit." :
                 result.cancelled ? "Docker request cancelled." :
-                (result.error + result.output).trimmingCharacters(in: .whitespacesAndNewlines)
+                serverErrors(result.output) ?? (result.error + result.output).trimmingCharacters(in: .whitespacesAndNewlines)
             throw DockerCollectionError(message: message.isEmpty ? "Docker exited with status \(result.status)." : message)
         }
         return result.output
