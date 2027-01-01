@@ -418,8 +418,9 @@ struct ApplicationDetailView: View {
         }
         return [
             DetailSectionGroup(title: "", sections: [.overview, .history, .processes, .timeline].map(section)),
-            DetailSectionGroup(title: "Live inventory", sections: [.files, .connections, .threads, .libraries].map(section)),
-            DetailSectionGroup(title: "Inspection", sections: [.provenance, .launchContext, .logs, .startup, .security, .fileActivity, .diagnostics].map(section)),
+            DetailSectionGroup(title: DetailGroup.inUse, sections: [.files, .connections, .threads, .libraries].map(section)),
+            DetailSectionGroup(title: DetailGroup.origin, sections: [.provenance, .launchContext, .startup, .security].map(section)),
+            DetailSectionGroup(title: DetailGroup.diagnose, sections: [.logs, .fileActivity, .diagnostics].map(section)),
         ]
     }
 

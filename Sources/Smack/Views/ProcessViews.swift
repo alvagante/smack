@@ -383,11 +383,13 @@ struct ProcessDetailView: View {
         }
         return [
             DetailSectionGroup(title: "", sections: [section(.overview), section(.history)]),
-            DetailSectionGroup(title: "Live inventory", sections: [
+            DetailSectionGroup(title: DetailGroup.inUse, sections: [
                 section(.files, inventory?.files.count), section(.connections, inventory?.connections.count),
                 section(.threads, inventory?.threads.count), section(.libraries, inventory?.libraries.count),
             ]),
-            DetailSectionGroup(title: "Inspection", sections: [section(.provenance)] + ProcessInspectionTab.allCases.map { section(.inspection($0)) }),
+            DetailSectionGroup(title: DetailGroup.origin, sections: [section(.provenance)]
+                + ProcessInspectionTab.allCases.filter { !$0.isDiagnostic }.map { section(.inspection($0)) }),
+            DetailSectionGroup(title: DetailGroup.diagnose, sections: ProcessInspectionTab.allCases.filter(\.isDiagnostic).map { section(.inspection($0)) }),
         ]
     }
 

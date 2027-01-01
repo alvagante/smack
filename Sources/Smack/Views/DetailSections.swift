@@ -13,6 +13,19 @@ struct DetailSectionGroup<ID: Hashable>: Identifiable {
     var id: String { title }
     let title: String
     let sections: [DetailSection<ID>]
+
+    /// The sections listed in the sidebar: all of them, or only the selected one while the group is closed.
+    /// The untitled first group is always open.
+    func visibleSections(open: Set<String>, selection: ID) -> [DetailSection<ID>] {
+        title.isEmpty || open.contains(title) ? sections : sections.filter { $0.id == selection }
+    }
+}
+
+/// The groups both Detail Pages about running code use, each answering one question.
+enum DetailGroup {
+    static let inUse = "In use now"
+    static let origin = "Origin and security"
+    static let diagnose = "Diagnose"
 }
 
 /// The second sidebar of a Detail Page, beside the panel sidebar. Compact draws icons only, for a narrow panel.
@@ -23,6 +36,8 @@ struct DetailSectionSidebar<ID: Hashable>: View {
     let groups: [DetailSectionGroup<ID>]
     @Binding var selection: ID
     var compact = false
+    /// Titles of the open groups, one per line; shared by every Detail Page.
+    @AppStorage("detail.openGroups") private var openGroups = ""
 
     var body: some View {
         ScrollView {
@@ -31,15 +46,38 @@ struct DetailSectionSidebar<ID: Hashable>: View {
                     if compact {
                         if index > 0 { Divider().padding(.vertical, SidebarStyle.groupSpacing / 2) }
                     } else if !group.title.isEmpty {
-                        SidebarHeader(title: group.title, isFirst: index == 0)
+                        header(group, isFirst: index == 0)
                     }
-                    ForEach(group.sections) { row($0) }
+                    ForEach(compact ? group.sections : group.visibleSections(open: open, selection: selection)) { row($0) }
                 }
             }
             .padding(SidebarStyle.padding)
         }
         .frame(width: compact ? Self.compactWidth : Self.width)
         .accessibilityLabel("Sections")
+    }
+
+    private var open: Set<String> { Set(openGroups.split(separator: "\n").map(String.init)) }
+
+    private func header(_ group: DetailSectionGroup<ID>, isFirst: Bool) -> some View {
+        let isOpen = open.contains(group.title)
+        return Button {
+            openGroups = (isOpen ? open.subtracting([group.title]) : open.union([group.title])).sorted().joined(separator: "\n")
+        } label: {
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                SidebarHeader(title: group.title, isFirst: isFirst)
+                Spacer(minLength: 0)
+                if !isOpen { Text(group.sections.count.formatted()).font(.caption).foregroundStyle(.secondary) }
+                Image(systemName: isOpen ? "chevron.down" : "chevron.right")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondary).frame(width: 12)
+            }
+            .padding(.trailing, SidebarStyle.rowInset)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(isOpen ? "Collapse \(group.title)" : "Show " + group.sections.map(\.title).joined(separator: ", "))
+        .accessibilityLabel(group.title)
+        .accessibilityValue(isOpen ? "Expanded" : "Collapsed, \(group.sections.count) sections")
     }
 
     private func row(_ section: DetailSection<ID>) -> some View {

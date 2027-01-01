@@ -10,6 +10,8 @@ enum ProcessInspectionTab: String, CaseIterable, Identifiable {
     case security = "Security"
     case fileActivity = "File Activity"
     var id: Self { self }
+    /// Shows what the process is doing rather than where it comes from.
+    var isDiagnostic: Bool { self == .logs || self == .fileActivity }
 }
 
 struct InspectionField: Identifiable, Sendable {
