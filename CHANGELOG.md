@@ -27,7 +27,7 @@ Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Sett
 - **Timeline date fields:** they follow the chosen range instead of always starting at the last 24 hours.
 - **Battery Health:** shows the recorded maximum capacity when macOS gives no condition, instead of Unavailable above a known percentage.
 - **Background samples redrawing a hidden Page:** while the window is open but out of sight, new samples no longer tell its Page to update; it catches up once when shown. Alerts, Historical Data and the CLI are unaffected. No cost.
-- **CPU use with the window out of sight:** the clock, Agent Session uptimes and relative dates hold still while the window is minimized, covered or on another Space. It now takes about 2% of one core there (5 minutes minimized), against about 9% in a 20-second check of 1.4.1. The rest is the hidden Page being laid out again, most likely for each background sample.
+- **CPU use with the window out of sight:** the clock, Agent Session uptimes and relative dates hold still while the window is minimized, covered or on another Space. It now takes about 0.13% of one core there (5 minutes minimized), against about 9% in a 20-second check of 1.4.1.
 
 ## [1.4.1] - 2027-01-01
 
