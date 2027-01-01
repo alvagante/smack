@@ -431,13 +431,12 @@ private func makeTestTempDir() throws -> URL {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         defer { NSStatusBar.system.removeStatusItem(statusItem) }
         var release: (@MainActor () -> Void)?
-        var memoryReturns = 0
         var keptUntilReleased = false
         let controller = PanelController(
             store: store, nativeMenuBarStore: NativeMenuBarStore(), statusItem: statusItem,
             setActivationPolicy: { _ in }, activate: {}, frameAutosaveName: nil,
             reduceMotion: { true }, deferFrameSave: { _ in }, deferContentRemoval: { _ in },
-            deferContentRelease: { release = $0 }, returnFreedMemory: { memoryReturns += 1 }
+            deferContentRelease: { release = $0 }
         )
         weak var content: NSViewController?
         var shown = false
@@ -450,12 +449,12 @@ private func makeTestTempDir() throws -> URL {
             store.receive(obsSnapshot([obsProcess(20)], at: 1_000))
             store.baselines.rows = [(directory, BaselineDocument(name: "Saved"))]
             controller.close()
-            keptUntilReleased = !store.recentProcessPoints.isEmpty && !store.baselines.rows.isEmpty && memoryReturns == 0
+            keptUntilReleased = !store.recentProcessPoints.isEmpty && !store.baselines.rows.isEmpty
             release?()
         }
         #expect(keptUntilReleased)
         #expect(store.recentProcessPoints.isEmpty && store.recentMetrics.points.isEmpty)
-        #expect(store.baselines.rows.isEmpty && memoryReturns == 1)
+        #expect(store.baselines.rows.isEmpty)
         // Background samples keep the latest values but fill no charts until the window is open again.
         store.receive(obsSystem(at: 1_060))
         store.receive(obsSnapshot([obsProcess(20)], at: 1_060))

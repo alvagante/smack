@@ -250,6 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             } else if let url = pendingNavigationURL {
                 pendingNavigationURL = nil
                 openNavigationURL(url)
+            } else if CommandLine.arguments.contains("--background") {
+                // Collects with the window closed until the user opens it, so no interface is built.
             } else if CommandLine.arguments.contains("--open-panel") || settingsStore.settings.panel.windowStyle == .standardWindow {
                 panelController?.showPinned()
             }

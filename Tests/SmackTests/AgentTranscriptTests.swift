@@ -369,6 +369,11 @@ private func write(_ text: String, to url: URL, modified: Date) throws {
     #expect(long.title == "Fix the build" && long.reads == 2)
     let compacted = scan(rollout(padding: 1_000_000))
     #expect(compacted.title == nil && compacted.count == 1 && compacted.bytes == TranscriptCatalog.codexTitleBytes)
+    let subagent = rollout(padding: 1_000_000).replacingOccurrences(of: #""payload":{"id":"t1""#, with: #""payload":{"id":"t1","source":{"subagent":{}}"#)
+    #expect(scan(subagent).title == nil) // Its first line doesn't fit either.
+    let started = #"{"timestamp":"2026-11-01T18:31:14.000Z","type":"session_meta","payload":{"cwd":"/work/app","source":"#
+    #expect(scan(started + #"{"subagent":{"thread_spawn":{}}}}}"# + "\n" + rollout(padding: 1_000_000)).title == "Subagent session")
+    #expect(scan(started + #""cli"}}"# + "\n" + rollout(padding: 1_000_000)).title == nil)
     #expect(scan(rollout(padding: 140_000), root: "/work/app").title == "Fix the build")
     let elsewhere = scan(rollout(padding: 140_000), root: "/work/none")
     #expect(elsewhere.count == 0 && elsewhere.reads == 1)

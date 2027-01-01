@@ -527,8 +527,17 @@ struct TranscriptCatalog: Sendable {
             data.append(more)
             title = Self.headIndex(data, format: .codex).title ?? Self.codexPrompt(data)
         }
+        if title == nil, Self.isCodexSubagent(data) { title = "Subagent session" }
         return PastTranscript(source: .file(path: log.path, format: .codex), directory: directory, title: title,
                               started: head.first, updated: log.modifiedAt, size: log.size)
+    }
+
+    /// Codex names who started a session in its first line: plain text for a person, `{"subagent": …}` for an agent.
+    static func isCodexSubagent(_ data: Data) -> Bool {
+        guard let newline = data.firstIndex(of: 0x0A),
+              let object = (try? JSONSerialization.jsonObject(with: data[..<newline])) as? [String: Any],
+              let source = (object["payload"] as? [String: Any])?["source"] as? [String: Any] else { return false }
+        return source["subagent"] != nil
     }
 
     /// The first user message in the complete lines of a Codex head, skipping the project instructions (`#`) and
