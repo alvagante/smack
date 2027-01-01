@@ -2,6 +2,16 @@
 
 All notable changes to Smack are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **CPU use with the window closed:** closing the Panel or the Standard Window now takes its content out of the window until the next open. Before, 1.4.0 could keep redrawing a closed window: one hour closed with an Agent Session page left open took 11.3% of one core and 341 MB on an M5 Max, about 95% of the busy samples in SwiftUI and AppKit. Collection, Historical Data and Page state are unchanged. Release measurement pending.
+
+### Changed
+
+- **Version:** prepare 1.4.1 (build 15); Summary, About and baseline exports report the new version.
+
 ## [1.4.0] - 2026-12-18
 
 ### Added

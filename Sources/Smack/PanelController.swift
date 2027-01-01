@@ -24,6 +24,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let frameAutosaveName: String?
     private let reduceMotion: () -> Bool
     private let deferFrameSave: (@escaping @MainActor () -> Void) -> Void
+    private let deferContentRemoval: (@escaping @MainActor () -> Void) -> Void
     private let onScreen: (NSWindow) -> Bool
     private let hostingController: NSHostingController<MonitorRootView>
     private let titleBarControls = NSTitlebarAccessoryViewController()
@@ -60,6 +61,8 @@ final class PanelController: NSObject, NSWindowDelegate {
     ///   - frameAutosaveName: Where the Standard Window remembers its frame; nil keeps none.
     ///   - reduceMotion: Opens the Panel without its animation.
     ///   - deferFrameSave: Runs a frame save once a move or resize has had time to settle.
+    ///   - deferContentRemoval: Takes the content out of a closed window once the close has finished, because the
+    ///     close can come from a button inside that content.
     ///   - isOnScreen: Whether the Standard Window can be seen now, which decides whether Live Data runs.
     init(
         store: MonitorStore,
@@ -72,6 +75,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         reduceMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion },
         deferFrameSave: @escaping (@escaping @MainActor () -> Void) -> Void = { save in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated { save() } }
+        },
+        deferContentRemoval: @escaping (@escaping @MainActor () -> Void) -> Void = { remove in
+            DispatchQueue.main.async { MainActor.assumeIsolated { remove() } }
         },
         isOnScreen: @escaping (NSWindow) -> Bool = {
             PanelController.isOnScreen(isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized, occlusion: $0.occlusionState)
@@ -86,6 +92,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.frameAutosaveName = frameAutosaveName
         self.reduceMotion = reduceMotion
         self.deferFrameSave = deferFrameSave
+        self.deferContentRemoval = deferContentRemoval
         onScreen = isOnScreen
         windowStyle = store.settingsStore.settings.panel.windowStyle
         panel = Self.makeWindow(windowStyle)
@@ -170,13 +177,35 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.minSize = NSSize(width: 720, height: 340)
         panel.isReleasedWhenClosed = false
         panel.delegate = self
-        panel.contentViewController = hostingController
-        panel.addTitlebarAccessoryViewController(titleBarControls)
+        attachContent()
         let settings = store.settingsStore.settings.panel
         applyGlassMode(settings.glassMode)
         applyAppearance(settings.appearance)
         if windowStyle == .panel { installStickButton() }
         updateTitleBarLayout()
+    }
+
+    /// Puts the interface into the window. Called before every open, ahead of placing the window, because AppKit
+    /// resizes a window to content it is given.
+    private func attachContent() {
+        guard panel.contentViewController !== hostingController else { return }
+        panel.contentViewController = hostingController
+        panel.addTitlebarAccessoryViewController(titleBarControls)
+    }
+
+    private func detachContent(from window: NSWindow) {
+        window.contentViewController = nil
+        if let index = window.titlebarAccessoryViewControllers.firstIndex(of: titleBarControls) {
+            window.removeTitlebarAccessoryViewController(at: index)
+        }
+    }
+
+    /// SwiftUI keeps redrawing ticking views, such as a session timer or a clock with seconds, while their window is
+    /// closed. Outside a window they stop. The hosting controllers stay, and with them each Page's state.
+    private func detachContentIfClosed() {
+        // A sheet belongs to the content that presented it; that content leaves with the next close.
+        guard !panel.isVisible, !panel.isMiniaturized, panel.attachedSheet == nil else { return }
+        detachContent(from: panel)
     }
 
     /// Swaps in a window of the new style, reopening it if the old one was showing.
@@ -188,10 +217,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         let old = panel
         // Detached first, so closing it neither stops Live Data nor takes the shared content with it.
         old.delegate = nil
-        old.contentViewController = nil
-        if let index = old.titlebarAccessoryViewControllers.firstIndex(of: titleBarControls) {
-            old.removeTitlebarAccessoryViewController(at: index)
-        }
+        detachContent(from: old)
         old.close()
         stickButton?.removeFromSuperview()
         stickButton = nil
@@ -201,7 +227,12 @@ final class PanelController: NSObject, NSWindowDelegate {
         isPlacing = false
         panel = Self.makeWindow(style)
         configureWindow()
-        if wasOpen { open() } else { reportVisible(false) }
+        if wasOpen {
+            open()
+        } else {
+            reportVisible(false)
+            detachContentIfClosed()
+        }
     }
 
     private func applyAppearance(_ appearance: PanelAppearance) {
@@ -275,6 +306,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         }
         guard !panel.isVisible else { return }
         isPlacing = true
+        attachContent()
         let target = targetFrame()
         let reduceMotion = reduceMotion()
         if reduceMotion {
@@ -313,6 +345,7 @@ final class PanelController: NSObject, NSWindowDelegate {
             panel.deminiaturize(nil)
         } else if !panel.isVisible {
             isPlacing = true
+            attachContent()
             panel.setFrame(targetFrame(), display: false)
             isPlacing = false
             smackSound.play(sound: store.settingsStore.settings.panel.panelSound)
@@ -486,6 +519,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         updateStickButton()
         hoverTask?.cancel()
         reportVisible(false)
+        deferContentRemoval { [weak self] in self?.detachContentIfClosed() }
     }
 
     func windowDidMove(_ notification: Notification) {
