@@ -166,7 +166,8 @@ struct DevServersView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.project?.name ?? row.container?.name ?? row.processName).font(.headline).lineLimit(1)
                 let directory = row.project?.directory
-                Text(["\(row.processName) · PID \(row.process.pid)", directory].compactMap { $0 }.joined(separator: " · "))
+                let named = row.project != nil || row.container != nil
+                Text([named ? row.processName : nil, "PID \(row.process.pid)", directory].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     .lineLimit(1).truncationMode(.middle).help(directory ?? row.processName)
             }

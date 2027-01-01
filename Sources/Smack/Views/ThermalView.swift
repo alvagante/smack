@@ -56,7 +56,8 @@ struct ThermalView: View {
         if sensors == nil {
             Text("Reading sensors…").foregroundStyle(.secondary)
         } else if let sensors, !sensors.isEmpty {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 24, alignment: .topLeading)], alignment: .leading, spacing: 6) {
+            // One column: in a grid, an open group would stretch the row of the sensor beside it.
+            VStack(alignment: .leading, spacing: 6) {
                 ForEach(TemperatureSensorGroup.groups(sensors)) { group in
                     if group.sensors.count == 1 {
                         sensorRow(group.sensors[0])
@@ -86,7 +87,9 @@ struct ThermalView: View {
         DisclosureGroup(isExpanded: Binding(get: { openGroups.contains(group.id) }, set: { open in
             if open { openGroups.insert(group.id) } else { openGroups.remove(group.id) }
         })) {
-            VStack(spacing: 6) { ForEach(group.sensors) { sensorRow($0) } }.padding(.top, 6)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(group.sensors) { sensorRow($0) }
+            }.padding(.top, 6)
         } label: {
             sensorRow(TemperatureSensor(name: "\(group.name) (\(group.sensors.count))", celsius: group.hottest))
                 .help("Hottest of \(group.sensors.count) sensors")

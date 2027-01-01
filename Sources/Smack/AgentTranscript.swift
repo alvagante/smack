@@ -336,9 +336,15 @@ enum TranscriptText {
     static func promptTitle(_ text: String) -> String {
         let head = String(text.prefix(4_000)).trimmingCharacters(in: .whitespacesAndNewlines)
         let plain = title(head.prefixMatch(of: #/<[A-Za-z]/#) != nil
-            ? head.replacing(#/<\/?[A-Za-z][A-Za-z0-9_-]*(?:\s[^<>]*)?\/?>/#, with: " ")
+            ? entities(head.replacing(#/<\/?[A-Za-z][A-Za-z0-9_-]*(?:\s[^<>]*)?\/?>/#, with: " "))
             : head.replacing(#/<\/?[a-z]+[-_][a-z0-9_-]*(?:\s[^<>]*)?>/#, with: " "))
         return plain.isEmpty ? title(text) : plain
+    }
+
+    /// The character codes markup needs, decoded; `&amp;` last, so `&amp;lt;` reads `&lt;`.
+    private static func entities(_ text: String) -> String {
+        [("&#39;", "'"), ("&#34;", "\""), ("&apos;", "'"), ("&quot;", "\""), ("&lt;", "<"), ("&gt;", ">"), ("&amp;", "&")]
+            .reduce(text) { $0.replacing($1.0, with: $1.1) }
     }
 
     /// Text in `content` that is either a string or an array of `{text: …}` blocks.

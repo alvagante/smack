@@ -345,7 +345,8 @@ private struct TimelineLaneChips: View {
                         HStack(spacing: 5) {
                             Image(systemName: lane.systemImage).font(.caption2)
                             Text(lane.rawValue).font(.caption.weight(.semibold))
-                            Text((model.laneCounts[lane] ?? 0).formatted()).font(.caption2).monospacedDigit().opacity(0.75)
+                            // A shown lane carries its own count.
+                            if hidden { Text((model.laneCounts[lane] ?? 0).formatted()).font(.caption2).monospacedDigit().opacity(0.75) }
                         }
                         .foregroundStyle(hidden ? Color.secondary : lane.color)
                         .padding(.horizontal, 8).padding(.vertical, 4)

@@ -643,6 +643,7 @@ private func titled(_ detail: TranscriptDetail) -> [String] { detail.sections.ma
     #expect(TranscriptText.promptTitle("<user_query>\nFix the login\n</user_query>") == "Fix the login")
     #expect(TranscriptText.promptTitle("<task-note id=\"1\">Ship</task-note> it") == "Ship it")
     #expect(TranscriptText.promptTitle("<wake reason=\"mention\">\n  <message id=\"1\">Add a test</message>\n</wake>") == "Add a test")
+    #expect(TranscriptText.promptTitle("<note>It&#39;s &quot;done&quot; &amp;lt;</note>") == "It's \"done\" &lt;")
     #expect(TranscriptText.promptTitle("Return Array<Int> in a <div>") == "Return Array<Int> in a <div>")
     #expect(TranscriptText.promptTitle("<system-reminder></system-reminder>") == "<system-reminder></system-reminder>")
 }
