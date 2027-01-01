@@ -22,7 +22,7 @@ Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Sett
 
 ### Fixed
 
-- **Session Timeline cut off above its details:** with the event details under the chart, the lanes, ruler and overview no longer get squeezed out of view, and the chart no longer takes clicks meant for the toolbar above it.
+- **Session Timeline cut off above its details:** with the event details under the chart, the lanes, ruler and overview no longer get squeezed out of view, and the chart no longer takes clicks meant for the toolbar above it. When space is short the token and CPU graph gives way to the lanes, and lane counts no longer cover the lane names.
 - **Docker with the engine off:** the page shows Docker's one-line error instead of its whole raw reply.
 - **Timeline date fields:** they follow the chosen range instead of always starting at the last 24 hours.
 - **Battery Health:** shows the recorded maximum capacity when macOS gives no condition, instead of Unavailable above a known percentage.

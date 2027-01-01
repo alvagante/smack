@@ -287,7 +287,9 @@ private struct TimelineToolbar: View {
                 Button { model.jumpToLive() } label: {
                     HStack(spacing: 5) {
                         Circle().fill(model.follow ? Color.red : Color.secondary).frame(width: 7, height: 7)
-                        Text(model.follow ? "Live" : "Jump to live").font(.caption.weight(.bold))
+                        // Keeps its width when the title changes, so the zoom buttons stay under the pointer.
+                        Text("Jump to live").hidden().overlay(alignment: .leading) { Text(model.follow ? "Live" : "Jump to live") }
+                            .font(.caption.weight(.bold))
                     }
                     .foregroundStyle(model.follow ? Color.red : Color.secondary)
                     .padding(.horizontal, 9).padding(.vertical, 4)
@@ -473,13 +475,12 @@ private struct TimelineStage: View {
     @FocusState private var focused: Bool
     @Environment(\.sessionTimelineExpanded) private var expanded
 
-    static let gutter: CGFloat = 108
-    static let ruler: CGFloat = 24
-    static let band: CGFloat = 46
-    static let trailing: CGFloat = 6
+    static let gutter = TimelineRenderer.gutter
+    static let ruler = TimelineRenderer.ruler
+    static let trailing = TimelineRenderer.trailing
 
     private var plotWidth: CGFloat { max(size.width - Self.gutter - Self.trailing, 40) }
-    private var laneHeight: CGFloat { max(size.height - Self.ruler - Self.band, 40) }
+    private var laneHeight: CGFloat { max(size.height - Self.ruler - TimelineRenderer.band(height: size.height), 40) }
 
     var body: some View {
         SwiftUI.TimelineView(.animation(minimumInterval: nil, paused: animation == nil)) { context in
@@ -690,14 +691,17 @@ struct TimelineScene: Sendable {
 }
 
 enum TimelineRenderer {
-    static let gutter: CGFloat = 108
+    static let gutter: CGFloat = 124
     static let ruler: CGFloat = 24
-    static let band: CGFloat = 46
     static let trailing: CGFloat = 6
+
+    /// Height of the token and CPU graph under the lanes. It gives way when the lanes would not fit beside it.
+    static func band(height: CGFloat) -> CGFloat { height < 200 ? 0 : 46 }
 
     static func draw(_ scene: TimelineScene, in context: inout GraphicsContext, size: CGSize) {
         let width = max(size.width - gutter - trailing, 40)
         let lanesBottom = ruler + scene.layout.height
+        let band = Self.band(height: size.height)
         let bandTop = size.height - band
         let viewport = scene.viewport
 
@@ -717,7 +721,7 @@ enum TimelineRenderer {
         }
         context.stroke(Path { $0.move(to: CGPoint(x: 0, y: ruler)); $0.addLine(to: CGPoint(x: size.width, y: ruler)) },
                        with: .color(Color.primary.opacity(0.15)), lineWidth: 0.5)
-        drawBandLabels(&context, top: bandTop, hasTokens: !scene.tokens.isEmpty, hasCPU: !scene.cpu.isEmpty)
+        if band > 0 { drawBandLabels(&context, top: bandTop, hasTokens: !scene.tokens.isEmpty, hasCPU: !scene.cpu.isEmpty) }
 
         var plot = context
         plot.clip(to: Path(CGRect(x: gutter, y: 0, width: width, height: size.height)))
@@ -753,7 +757,7 @@ enum TimelineRenderer {
         // Events.
         for item in scene.layout.items { drawItem(item, scene: scene, in: plot) }
 
-        drawBand(scene, in: &plot, top: bandTop, width: width)
+        if band > 0 { drawBand(scene, in: &plot, top: bandTop, height: band, width: width) }
 
         // Now, while live.
         if scene.live {
@@ -884,8 +888,8 @@ enum TimelineRenderer {
     }
 
     /// Output tokens as bars, three points per bar, and the session's CPU as a line.
-    private static func drawBand(_ scene: TimelineScene, in plot: inout GraphicsContext, top: CGFloat, width: CGFloat) {
-        let rect = CGRect(x: 0, y: top + 5, width: width, height: band - 9)
+    private static func drawBand(_ scene: TimelineScene, in plot: inout GraphicsContext, top: CGFloat, height: CGFloat, width: CGFloat) {
+        let rect = CGRect(x: 0, y: top + 5, width: width, height: height - 9)
         let viewport = scene.viewport
         let bins = max(Int(width / 3), 1)
         var values = [Double](repeating: 0, count: bins)

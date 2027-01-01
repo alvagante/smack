@@ -232,6 +232,10 @@ struct DockerMonitorTests {
         let result = CommandRunner.Result(status: 1, output: reply, error: "errors pretty printing info")
         let error = #expect(throws: (any Error).self) { try DockerCollector.checked(result) }
         #expect(error?.localizedDescription == "Cannot connect to the Docker daemon. Is it running?")
+        // Docker 29 leaves ServerErrors out and writes the message to standard error.
+        let newer = CommandRunner.Result(status: 1, output: #"{"ID":"","ClientInfo":{"Debug":false}}"#, error: "failed to connect to the docker API\n")
+        let newerError = #expect(throws: (any Error).self) { try DockerCollector.checked(newer) }
+        #expect(newerError?.localizedDescription == "failed to connect to the docker API")
     }
 
     @Test func inspectionRejectsFailurePartialAndMalformedOutput() async {

@@ -56,6 +56,11 @@ private struct MeasuredTimeline<Content: View>: View {
     #expect(detail(220, 50) == 0)
 }
 
+@Test func timelineGraphGivesWayToItsLanes() {
+    #expect(TimelineRenderer.band(height: 150) == 0)
+    #expect(TimelineRenderer.band(height: 400) == 46)
+}
+
 @Test @MainActor func timelineFirstAndLastFollowVisibleLanes() async throws {
     let files = MemoryTranscriptFiles()
     files.set("/t.jsonl", claudeTranscript)
