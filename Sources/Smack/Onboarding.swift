@@ -76,10 +76,10 @@ struct OnboardingChoices: Equatable {
         settings.panel.glassOpacity = glassOpacity
         preset?.apply(to: &settings)
         if let enabled = backgroundSystemEnabled {
-            settings.sampling.backgroundSystemInterval = enabled ? (settings.sampling.backgroundSystemInterval ?? initialSampling.backgroundSystemInterval ?? 5) : nil
+            settings.sampling.backgroundSystemInterval = enabled ? (settings.sampling.backgroundSystemInterval ?? initialSampling.backgroundSystemInterval ?? SamplingSettings().backgroundSystemInterval) : nil
         }
         if let enabled = backgroundProcessEnabled {
-            settings.sampling.backgroundProcessInterval = enabled ? (settings.sampling.backgroundProcessInterval ?? initialSampling.backgroundProcessInterval ?? 10) : nil
+            settings.sampling.backgroundProcessInterval = enabled ? (settings.sampling.backgroundProcessInterval ?? initialSampling.backgroundProcessInterval ?? SamplingSettings().backgroundProcessInterval) : nil
         }
         settings.sampling.privilegedSampling = privilegedSampling
         settings.panel.showTopBarIcons = showTopBarIcons

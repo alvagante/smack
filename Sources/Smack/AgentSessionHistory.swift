@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 enum AgentSessionActivity: Sendable {
@@ -84,12 +85,20 @@ struct AgentSessionList {
 /// so the agent browser and its file preview do not redraw at the Live Refresh rate.
 @MainActor
 final class AgentSessionsModel: ObservableObject {
-    @Published private(set) var sessions: [AgentSession] = []
-    @Published private(set) var history = AgentSessionHistory()
+    private(set) var sessions: [AgentSession] = []
+    private(set) var history = AgentSessionHistory()
+    let updates = PanelUpdates()
+    /// Explicit, because Combine keeps one publisher per object only for classes with `@Published` properties.
+    let objectWillChange = ObservableObjectPublisher()
+
+    init() {
+        updates.announce = { [weak self] in self?.objectWillChange.send() }
+    }
 
     var liveCount: Int { sessions.lazy.filter { $0.endedAt == nil }.count }
 
     func receive(_ sessions: [AgentSession], at date: Date) {
+        updates.willChange()
         history.record(sessions, at: date)
         self.sessions = sessions
     }

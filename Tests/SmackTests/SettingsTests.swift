@@ -561,7 +561,7 @@ final class SpyUserDefaults: UserDefaults {
     let json = #"{"sampling":{"liveRefreshSeconds":2},"security":{"watchPersistence":false},"activity":"not an object"}"#
     let decoded = try JSONDecoder().decode(CollectionSettings.self, from: Data(json.utf8))
     #expect(decoded.sampling.liveRefreshSeconds == 2)
-    #expect(decoded.sampling.backgroundSystemInterval == 5, "a key missing from a group defaults")
+    #expect(decoded.sampling.backgroundSystemInterval == 30, "a key missing from a group defaults")
     #expect(decoded.security.postureCheckInterval == SecuritySettings().postureCheckInterval)
     #expect(!decoded.security.watchPersistence)
     #expect(decoded.panel == PanelSettings() && decoded.activity == ActivitySettings())

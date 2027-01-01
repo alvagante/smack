@@ -3,14 +3,16 @@ import Foundation
 
 @MainActor
 final class MonitorStore: ObservableObject, EnvironmentContext {
+    /// Live Data below is announced through this rather than `@Published`, so a hidden Panel stays still.
+    private let updates = PanelUpdates()
     @Published private(set) var posture: PostureSnapshot?
     func receive(_ snapshot: PostureSnapshot) { posture = snapshot }
     func receive(_ inventory: StartupInventory) { startupItemsModel.receiveCached(inventory) }
-    @Published var system: SystemSample?
+    var system: SystemSample? { willSet { updates.willChange() } }
     /// Hostname and primary network for the titlebar, re-read only when interface addresses change.
     @Published private(set) var hostIdentity = HostIdentity()
     private var hostIdentityKey: [String: [String]]?
-    @Published var processes: ProcessSnapshot?
+    var processes: ProcessSnapshot? { willSet { updates.willChange() } }
     @Published private var navigation = NavigationState()
     var route: AppRoute {
         get { navigation.route }
@@ -30,10 +32,10 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         change(&navigation)
         if route != previous { environment.routeChanged() }
     }
-    @Published private(set) var networkPorts: NetworkPortSnapshot?
-    @Published private(set) var networkPortsLoading = false
+    private(set) var networkPorts: NetworkPortSnapshot? { willSet { updates.willChange() } }
+    private(set) var networkPortsLoading = false { willSet { updates.willChange() } }
     @Published var errorMessage: String?
-    @Published private(set) var historyHealth = HistoryHealth()
+    private(set) var historyHealth = HistoryHealth() { willSet { updates.willChange() } }
 
     lazy var alertRules: AlertRuleStore = makeAlertRuleStore()
     private func makeAlertRuleStore() -> AlertRuleStore {
@@ -131,6 +133,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         activityFeed = ActivityFeedModel(events: history, metadata: history, defaults: defaults)
         insights = InsightsModel(history: history)
         inspection = ProcessInspectionModel(knowledgeBase: knowledgeBase) { process in await scheduler.inventory(for: process) }
+        updates.announce = { [weak self] in self?.objectWillChange.send() }
         historyViewModel.showEvents = settingsStore.settings.activity.showEventsOnCharts
         startupItemsModel.onInventory = { [weak self] inventory in
             guard let self else { return }
@@ -181,12 +184,20 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
 
     func setVisible(_ visible: Bool) {
         Task { await scheduler.setVisible(visible) }
+        announceLiveData(visible)
         // Only a real transition counts: the launch-time hide must not overwrite the previous session's last look.
         guard visible != panelVisible else { return }
         panelVisible = visible
         panelVisibility.visible = visible
         environment.visibilityChanged()
         activityFeed.panelVisibilityChanged(visible) { [weak self] in self?.processes }
+    }
+
+    /// Holds back view updates from background samples while the Panel is out of sight.
+    func announceLiveData(_ visible: Bool) {
+        updates.setVisible(visible)
+        environment.agentsModel.live.updates.setVisible(visible)
+        activityFeed.updates.setVisible(visible)
     }
 
     // MARK: Activity

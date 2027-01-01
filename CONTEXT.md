@@ -409,7 +409,7 @@ One sidebar entry of Settings, holding every Setting for one feature.
 _Avoid_: Tab, card, page
 
 **Performance Preset**:
-A named set (Standard, Light, Minimal) of the Settings that drive Smack's own CPU, memory and disk use. Never stored: Settings shows the preset the current values match, or Custom.
+A named set (Detailed, Standard, Light, Minimal) of the Settings that drive Smack's own CPU, memory and disk use. Never stored: Settings shows the preset the current values match, or Custom.
 _Avoid_: Profile (a Profiling Run or a configuration profile), mode
 
 **Show on Summary**:

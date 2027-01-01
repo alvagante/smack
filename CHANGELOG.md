@@ -12,10 +12,13 @@ Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Sett
 
 ### Changed
 
+- **Lighter recording while closed:** by default Smack now records the system every 30 s and the 20 busiest processes (by CPU or memory) every 60 s, instead of every 5 and 10 s for all processes. If your recording Settings were still the 1.4 defaults they move to these, and Summary says so once with a button to keep detailed history; Settings changed by hand stay. This is a deliberate exception to upgrades changing nothing. Processes that start and exit between two samples are not seen, alerts can come up to a minute later while closed, and process history is also kept once a minute while the window is open. Cost: one system sample in six and one process sample in six of before; measured numbers will follow.
+- **Performance Presets:** Detailed is the 1.4 recording, Standard the new default, and Light now samples every 1 and 2 minutes for the 20 busiest processes. Settings saved from the old Light preset keep their values and show as Custom.
 - **Interface freed when closed:** the window's content is built on the first open, so starting Smack at login builds none, and it is freed once the window has been closed for five minutes. Reopening sooner finds the Page as it was; later, the same Page opens afresh, without its scroll position, search text or Profiling Run output. No cost while closed beyond one timer per close. Measured closed for 10 minutes: 0.57% of one core and 129 MB before the release, 0.31% and 119 MB after it. Details in docs/development/measurements/release-foreground-20270101.md.
 
 ### Fixed
 
+- **Background samples redrawing a hidden Page:** while the window is open but out of sight, new samples no longer tell its Page to update; it catches up once when shown. Alerts, Historical Data and the CLI are unaffected. No cost.
 - **CPU use with the window out of sight:** the clock, Agent Session uptimes and relative dates hold still while the window is minimized, covered or on another Space. It now takes about 2% of one core there (5 minutes minimized), against about 9% in a 20-second check of 1.4.1. The rest is the hidden Page being laid out again, most likely for each background sample.
 
 ## [1.4.1] - 2027-01-01

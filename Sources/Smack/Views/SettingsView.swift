@@ -428,7 +428,7 @@ struct SettingsView: View {
 
     @ViewBuilder private var systemPane: some View {
         Section {
-            IntervalRow(title: "System metrics", help: "CPU, memory, disk and network samples taken while the panel is closed. They feed the history graphs and system events. Approximate storage per hour at full resolution; compacted to about a tenth after the full-resolution window.", estimate: StorageEstimate.system, seconds: optionalBinding(\.sampling.backgroundSystemInterval), minimum: 1)
+            IntervalRow(title: "System metrics", help: "CPU, memory, disk and network samples taken while the panel is closed. They feed the history graphs and system events. Approximate storage per hour at full resolution; compacted to about a tenth after the full-resolution window.", estimate: StorageEstimate.system, seconds: optionalBinding(\.sampling.backgroundSystemInterval), minimum: 1, defaultSeconds: SamplingSettings().backgroundSystemInterval ?? 30)
         } header: {
             Text("While the panel is closed")
         } footer: {
@@ -448,7 +448,7 @@ struct SettingsView: View {
             }
         }
         Section {
-            IntervalRow(title: "Process metrics", help: "Per-process samples taken while the panel is closed. They feed process history and process start/exit events. Also the process history resolution while the panel is open: faster refreshes are averaged into one stored sample per interval. Approximate storage per hour on a Mac with about 500 processes; idle processes are stored sparsely.", estimate: StorageEstimate.processes, seconds: optionalBinding(\.sampling.backgroundProcessInterval), minimum: 1)
+            IntervalRow(title: "Process metrics", help: "Per-process samples taken while the panel is closed. They feed process history and process start/exit events. Also the process history resolution while the panel is open: faster refreshes are averaged into one stored sample per interval. Approximate storage per hour on a Mac with about 500 processes; idle processes are stored sparsely.", estimate: StorageEstimate.processes, seconds: optionalBinding(\.sampling.backgroundProcessInterval), minimum: 1, defaultSeconds: SamplingSettings().backgroundProcessInterval ?? 60)
             IntervalRow(title: "Process inventories", help: "Collects open files, ports and memory maps for every process on a schedule, so the process detail views are already populated. Expensive; unrelated to history graphs and the timeline. Kept in memory only, never stored on disk.", estimate: { _ in "no storage" }, seconds: optionalBinding(\.sampling.backgroundInventoryInterval), minimum: 10)
         } header: {
             Text("While the panel is closed")
