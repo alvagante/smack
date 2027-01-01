@@ -27,6 +27,7 @@ Builds from here to the release are marked `2.0.0-preview.N` on Summary, in Sett
 
 ### Fixed
 
+- **Codex sessions listed as "Untitled session":** the title now comes from the first prompt even when Codex writes its long instructions before it. Cost: only while saved sessions are on screen, and only for files with no title in their first 128 KB, one more read of up to 128 KB each, reused for the Inventory Cache period; at most 5 MB for the 40 sessions in History. Sessions that start with a compacted history stay untitled.
 - **Session Timeline cut off above its details:** with the event details under the chart, the lanes, ruler and overview no longer get squeezed out of view, and the chart no longer takes clicks meant for the toolbar above it. When space is short the token and CPU graph gives way to the lanes, and lane counts no longer cover the lane names.
 - **Docker with the engine off:** the page shows Docker's one-line error instead of its whole raw reply.
 - **Timeline date fields:** they follow the chosen range instead of always starting at the last 24 hours.

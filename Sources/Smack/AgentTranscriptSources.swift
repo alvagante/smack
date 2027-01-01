@@ -444,9 +444,10 @@ struct TranscriptCatalogResult: Sendable, Equatable {
 }
 
 /// Lists the newest transcripts of every supported agent. Reads directory entries, the first 64 KB of the listed
-/// Claude Code and Codex files, and one OpenCode query.
+/// Claude Code files and 128 KB of the Codex ones (256 KB of those still without a title), and one OpenCode query.
 struct TranscriptCatalog: Sendable {
     static let headBytes = 65_536
+    static let codexTitleBytes = 262_144
 
     var home = FileManager.default.homeDirectoryForCurrentUser
     var files: any TranscriptFileAccess = LocalTranscriptFileAccess()
@@ -504,13 +505,51 @@ struct TranscriptCatalog: Sendable {
             }
         }
         let items = logs.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(limit).map { log in
-            let data = files.read(log.path, offset: 0, length: Self.headBytes * 2)
-            let head = Self.headIndex(data, format: .codex)
-            return PastTranscript(source: .file(path: log.path, format: .codex),
-                                  directory: head.directory ?? TranscriptLocator.codexDirectory(data), title: head.title,
-                                  started: head.first, updated: log.modifiedAt, size: log.size)
+            codexTranscript(log)
         }
-        return (Array(items), compressed)
+        return (items.compactMap { $0 }, compressed)
+    }
+
+    /// Codex writes its instructions and tools first, so the prompt is often past the first 128 KB: a file without
+    /// a title there is read up to `codexTitleBytes`. Nil when its directory isn't `wanted`, before reading further.
+    private func codexTranscript(_ log: AgentSessionLog, wanted: (String?) -> Bool = { _ in true }) -> PastTranscript? {
+        let first = Self.headBytes * 2
+        guard var data = files.read(log.path, offset: 0, length: first) else {
+            return wanted(nil) ? PastTranscript(source: .file(path: log.path, format: .codex), directory: nil, title: nil,
+                                                started: nil, updated: log.modifiedAt, size: log.size) : nil
+        }
+        let head = Self.headIndex(data, format: .codex)
+        let directory = head.directory ?? TranscriptLocator.codexDirectory(data)
+        guard wanted(directory) else { return nil }
+        var title = head.title ?? Self.codexPrompt(data)
+        if title == nil, data.count == first,
+           let more = files.read(log.path, offset: UInt64(first), length: Self.codexTitleBytes - first), !more.isEmpty {
+            data.append(more)
+            title = Self.headIndex(data, format: .codex).title ?? Self.codexPrompt(data)
+        }
+        return PastTranscript(source: .file(path: log.path, format: .codex), directory: directory, title: title,
+                              started: head.first, updated: log.modifiedAt, size: log.size)
+    }
+
+    /// The first user message in the complete lines of a Codex head, skipping the project instructions (`#`) and
+    /// environment blocks (`<`) Codex sends as the user.
+    static func codexPrompt(_ data: Data) -> String? {
+        let marker = Data(#""role":"user""#.utf8)
+        var start = data.startIndex
+        while let newline = data[start...].firstIndex(of: 0x0A) {
+            let line = data[start..<newline]
+            start = data.index(after: newline)
+            guard line.range(of: marker) != nil,
+                  let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+                  object["type"] as? String == "response_item", let payload = object["payload"] as? [String: Any],
+                  payload["type"] as? String == "message", payload["role"] as? String == "user",
+                  let content = payload["content"] as? [[String: Any]] else { continue }
+            for text in content.compactMap({ $0["text"] as? String }) {
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty, !trimmed.hasPrefix("#"), !trimmed.hasPrefix("<") { return TranscriptText.promptTitle(trimmed) }
+            }
+        }
+        return nil
     }
 
     static let projectCodexDays = 30
@@ -523,7 +562,7 @@ struct TranscriptCatalog: Sendable {
 
     /// The newest transcripts recorded in `root` or below it. Claude Code: only folders named after the root, then
     /// the 64 KB heads of their newest `limit` files. Codex: rollouts of the last `projectCodexDays` days, at most
-    /// `projectCodexFiles` heads. OpenCode: one indexed query. Each head confirms the directory, so a sibling whose
+    /// `projectCodexFiles` heads, read further only when inside the root and still without a title. OpenCode: one indexed query. Each head confirms the directory, so a sibling whose
     /// folder name shares the prefix (`app-tools` next to `app`) is left out.
     func recent(underRoot root: String, limit: Int, now: Date = Date()) -> TranscriptCatalogResult {
         func inside(_ directory: String?) -> Bool { directory.map { $0 == root || $0.hasPrefix(root + "/") } ?? false }
@@ -557,12 +596,7 @@ struct TranscriptCatalog: Sendable {
                 }
             }
             items += logs.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(Self.projectCodexFiles).compactMap { log in
-                let data = files.read(log.path, offset: 0, length: Self.headBytes * 2)
-                let head = Self.headIndex(data, format: .codex)
-                let directory = head.directory ?? TranscriptLocator.codexDirectory(data)
-                guard inside(directory) else { return nil }
-                return PastTranscript(source: .file(path: log.path, format: .codex), directory: directory, title: head.title,
-                                      started: head.first, updated: log.modifiedAt, size: log.size)
+                codexTranscript(log, wanted: inside)
             }
         }
         if agents.contains("opencode") {
