@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 /// Bounded on-disk size for a folder, preferring Spotlight's already indexed physical size.

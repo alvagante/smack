@@ -23,16 +23,6 @@ struct DockerSummaryTile: View {
     }
 }
 
-enum DockerSection: String, CaseIterable, Sendable {
-    case containers = "Containers"
-    case images = "Images"
-    case ports = "Open ports"
-    case volumes = "Volumes"
-    case networks = "Networks"
-    case storage = "Storage"
-    case engine = "Engine"
-}
-
 struct DockerDetailView: View {
     @ObservedObject var model: DockerMonitor
     @State var section = DockerSection.containers

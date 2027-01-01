@@ -40,11 +40,6 @@ struct HomebrewSummaryTile: View {
     }
 }
 
-enum BrewSection: String, CaseIterable, Sendable {
-    case installed = "Installed", updates = "Updates", unused = "Not used lately"
-    case services = "Services", cleanup = "Clean up", discover = "Find packages"
-}
-
 struct HomebrewDetailView: View {
     @ObservedObject var model: HomebrewMonitor
     @State private var section = BrewSection.installed
