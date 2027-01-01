@@ -391,11 +391,23 @@ struct HistoryView: View {
 
     @ViewBuilder private var controls: some View {
         if showsHeader {
-            HStack(spacing: 8) {
-                subjectControls
-                metricScroller
-                chartToggles
-                rangePicker
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    subjectControls
+                    Spacer(minLength: 0)
+                    metricChips.fixedSize()
+                    chartToggles
+                    rangePicker
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        subjectControls
+                        Spacer(minLength: 0)
+                        chartToggles
+                        rangePicker
+                    }
+                    metricScroller
+                }
             }
         } else {
             // The detail page is narrower than Historical Data, and the instance label is long.
@@ -424,21 +436,22 @@ struct HistoryView: View {
 
     /// Nine system metrics do not fit next to the toggles at the minimum panel width, so the chips scroll.
     private var metricScroller: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                if model.plotsProcesses {
-                    ForEach(ProcessMetric.allCases, id: \.self) { metric in
-                        metricChip(metric, enabled: model.enabledProcessMetrics.contains(metric), points: model.processPoints[metric]) { model.toggle(metric) }
-                    }
-                } else {
-                    ForEach(SystemMetric.allCases) { metric in
-                        metricChip(metric, enabled: model.enabledMetrics.contains(metric), points: model.systemPoints[metric]) { model.toggle(metric) }
-                    }
+        ScrollView(.horizontal, showsIndicators: false) { metricChips }
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var metricChips: some View {
+        HStack(spacing: 8) {
+            if model.plotsProcesses {
+                ForEach(ProcessMetric.allCases, id: \.self) { metric in
+                    metricChip(metric, enabled: model.enabledProcessMetrics.contains(metric), points: model.processPoints[metric]) { model.toggle(metric) }
+                }
+            } else {
+                ForEach(SystemMetric.allCases) { metric in
+                    metricChip(metric, enabled: model.enabledMetrics.contains(metric), points: model.systemPoints[metric]) { model.toggle(metric) }
                 }
             }
         }
-        .defaultScrollAnchor(.trailing, for: .alignment)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var chartToggles: some View {

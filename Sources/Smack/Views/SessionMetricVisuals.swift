@@ -40,6 +40,8 @@ struct SessionMetricsBar: View {
     var compact = false
     /// Off where the uptime is already shown.
     var showsDuration = true
+    /// Total and model also in the compact form.
+    var showsTotals = false
     /// Off above a timeline, whose overview strip shows the same.
     var showsActivity = true
 
@@ -49,7 +51,7 @@ struct SessionMetricsBar: View {
                 metric("Tokens in", summary.input.map { $0.formatted() })
                 metric("Tokens out", summary.output.map { $0.formatted() })
                 if showsDuration { metric("Duration", summary.duration.map(Formatting.duration)) }
-                if !compact {
+                if !compact || showsTotals {
                     metric("Total tokens", summary.input.flatMap { input in summary.output.map { (input + $0).formatted() } })
                     if let model = summary.model { metric("Model", model) }
                 }

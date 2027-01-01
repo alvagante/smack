@@ -265,9 +265,7 @@ private struct TimelineSessionSummary: View {
     @State private var summary = SessionMetricSummary(index: TranscriptIndex())
 
     var body: some View {
-        SessionMetricsBar(summary: summary, showsDuration: session == nil, showsActivity: false)
-        .padding(10)
-        .monitorSurface()
+        SessionMetricsBar(summary: summary, compact: true, showsTotals: true, showsActivity: false)
         .onChange(of: model.version, initial: true) { summary = SessionMetricSummary(index: model.index, session: session, now: model.clock) }
         .onChange(of: model.clock) {
             if let session { summary.duration = max(0, (session.endedAt ?? model.clock).timeIntervalSince(session.startedAt)) }

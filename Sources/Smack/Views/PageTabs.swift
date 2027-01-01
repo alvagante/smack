@@ -38,12 +38,13 @@ extension EnvironmentValues {
     }
 }
 
-/// The tabs of a Page that has them, next to its title. Nothing elsewhere.
+/// The tabs of a Page that has them, next to its title. Nothing beside other titles.
 struct PageTabPicker: View {
+    let title: String
     @Environment(\.pageTabRoute) private var route
 
     var body: some View {
-        if let route, let group = route.wrappedValue.tabGroup {
+        if let route, let group = route.wrappedValue.tabGroup, group.title == title {
             Picker(group.title, selection: route) {
                 ForEach(group.tabs, id: \.route) { Text($0.title).tag($0.route) }
             }

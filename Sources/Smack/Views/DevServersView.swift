@@ -164,7 +164,7 @@ struct DevServersView: View {
                 ProgramIcon(executablePath: path, size: 32)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.project?.name ?? row.container?.name ?? "Other listeners").font(.headline).lineLimit(1)
+                Text(row.project?.name ?? row.container?.name ?? row.processName).font(.headline).lineLimit(1)
                 let directory = row.project?.directory
                 Text(["\(row.processName) · PID \(row.process.pid)", directory].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)

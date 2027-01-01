@@ -292,7 +292,7 @@ struct SummaryView: View {
                            caption: busiest.map { "\($0.name) · \($0.addresses.first ?? "")" } ?? "Received / sent",
                            interactiveVisual: tileSize(.network) == .large, open: { open(.resource(.network)) }) {
             rateChart(upper: points.map(\.receiveRate), lower: points.map(\.sendRate), upperColor: .cyan, lowerColor: .mint,
-                      legend: [("Received", .cyan), ("Sent", .mint)], height: tileSize(.network) == .large ? 64 : 48)
+                      legend: [("Received", .cyan), ("Sent", .mint)], height: tileSize(.network) == .large ? 52 : 48)
             topApplications(.network, tile: .network)
         }
     }
@@ -302,7 +302,7 @@ struct SummaryView: View {
                     headline: store.system.map { "R \(Formatting.rate($0.diskReadRate))   W \(Formatting.rate($0.diskWriteRate))" } ?? "Collecting…",
                     caption: "Read / written", interactiveVisual: tileSize(.disk) == .large, open: { open(.resource(.disk)) }) {
             rateChart(upper: points.map(\.diskReadRate), lower: points.map(\.diskWriteRate), upperColor: .orange, lowerColor: .pink,
-                      legend: [("Read", .orange), ("Written", .pink)], height: tileSize(.disk) == .large ? 64 : 48)
+                      legend: [("Read", .orange), ("Written", .pink)], height: tileSize(.disk) == .large ? 52 : 48)
             topApplications(.disk, tile: .disk)
         }
     }

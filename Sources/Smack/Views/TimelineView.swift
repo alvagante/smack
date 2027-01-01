@@ -523,7 +523,7 @@ struct TimelineView: View {
             Text("Smack records events only while it runs; gaps stay gaps.").font(.caption2).foregroundStyle(.secondary)
         }
         .controlSize(.small)
-        .padding().frame(width: 620)
+        .padding().frame(width: 700)
     }
 
     private var sourceCoverage: some View {
@@ -570,7 +570,7 @@ struct TimelineView: View {
             }.frame(minWidth: 60).frame(height: 14)
             if let start, let end {
                 Text("\(start.formatted(date: .abbreviated, time: .shortened)) - \(end.formatted(date: .abbreviated, time: .shortened))")
-                    .monospacedDigit()
+                    .monospacedDigit().lineLimit(1).fixedSize()
             }
             Text(note).foregroundStyle(.secondary)
         }.font(.caption2)

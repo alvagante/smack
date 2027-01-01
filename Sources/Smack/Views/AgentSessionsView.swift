@@ -238,7 +238,10 @@ struct AgentSessionDetail: View {
             }
             let uptime = ResourceStat(title: "Uptime", systemImage: "clock", value: Formatting.duration((session.endedAt ?? Date()).timeIntervalSince(session.startedAt)))
             let pid = ResourceStat(title: "PID", systemImage: "number", value: String(session.root.pid))
-            if tab != .timeline && session.endedAt == nil {
+            if tab == .timeline {
+                // The timeline needs the height; Details has the figures.
+                EmptyView()
+            } else if session.endedAt == nil {
                 // The charts right below carry the live figures.
                 ResourceStatsRow(stats: [uptime, pid])
             } else {
@@ -249,9 +252,11 @@ struct AgentSessionDetail: View {
                     uptime, pid
                 ], headlineWidth: 110)
             }
-            Text("\(session.endedAt == nil ? "So far" : "Total") (estimate): \(session.footprint.observedSeconds > 0 ? session.footprint.summary : "Unavailable")")
+            if tab != .timeline {
+                Text("\(session.endedAt == nil ? "So far" : "Total") (estimate): \(session.footprint.observedSeconds > 0 ? session.footprint.summary : "Unavailable")")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 .help("Added up from process samples. Processes that live between two samples are missed, and time Smack did not sample, such as sleep or with background process sampling off, is not counted. Includes nested sessions, so do not add a nested session to its parent.")
+            }
         }
     }
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// Rows are `rowHeight` tall (shorter only on a narrower single column), however wide the columns get.
 enum TileGrid {
     /// Fits a key figure, its caption and a small visual; a 2×2 tile fits a chart and five ranked rows.
-    static let rowHeight: CGFloat = 168
+    static let rowHeight: CGFloat = 176
 
     static func columns(width: CGFloat, minimumColumnWidth: CGFloat, spacing: CGFloat) -> Int {
         guard width.isFinite, width > 0 else { return 1 }

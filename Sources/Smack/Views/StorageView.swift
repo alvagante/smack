@@ -18,7 +18,7 @@ struct StorageView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 DetailPageHeader(padding: 0) {
-                    ResourceTitle(title: "Disk", systemImage: "externaldrive", color: AppRoute.resource(.storage).tint,
+                    ResourceTitle(title: "Disk", systemImage: "internaldrive", color: AppRoute.resource(.disk).tint,
                                   subtitle: "Find what takes up space")
                 } actions: {
                     EmptyView()

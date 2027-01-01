@@ -331,9 +331,13 @@ enum TranscriptText {
     }
 
     /// A prompt's title without the markup agents wrap around it, such as `<system-reminder>` or `<user_query>`.
-    /// Only tag names with a hyphen or underscore count, so code like `Array<Int>` or `<div>` stays.
+    /// A prompt that opens with a tag is markup throughout; in others only tag names with a hyphen or underscore
+    /// count, so code like `Array<Int>` or `<div>` stays.
     static func promptTitle(_ text: String) -> String {
-        let plain = title(String(text.prefix(2_000)).replacing(#/<\/?[a-z]+[-_][a-z0-9_-]*(?:\s[^<>]*)?>/#, with: " "))
+        let head = String(text.prefix(4_000)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let plain = title(head.prefixMatch(of: #/<[A-Za-z]/#) != nil
+            ? head.replacing(#/<\/?[A-Za-z][A-Za-z0-9_-]*(?:\s[^<>]*)?\/?>/#, with: " ")
+            : head.replacing(#/<\/?[a-z]+[-_][a-z0-9_-]*(?:\s[^<>]*)?>/#, with: " "))
         return plain.isEmpty ? title(text) : plain
     }
 
@@ -689,7 +693,7 @@ struct CodexTranscriptParser: Sendable {
         case "UserMessage":
             event.kind = .prompt
             event.end = nil
-            event.title = TranscriptText.title(TranscriptText.joined(item["content"]))
+            event.title = TranscriptText.promptTitle(TranscriptText.joined(item["content"]))
         case "AgentMessage":
             event.kind = .answer
             event.title = TranscriptText.title(TranscriptText.joined(item["content"]))

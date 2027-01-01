@@ -56,7 +56,7 @@ struct ThermalView: View {
         if sensors == nil {
             Text("Reading sensors…").foregroundStyle(.secondary)
         } else if let sensors, !sensors.isEmpty {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 380), spacing: 24, alignment: .topLeading)], alignment: .leading, spacing: 6) {
                 ForEach(TemperatureSensorGroup.groups(sensors)) { group in
                     if group.sensors.count == 1 {
                         sensorRow(group.sensors[0])

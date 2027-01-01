@@ -21,7 +21,11 @@ struct ResourceTitle: View {
         HStack(spacing: 16) {
             if let icon { icon } else { ResourceIcon(systemImage: systemImage, color: color) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(MonitorStyle.title)
+                // Tabs follow the title, so they stay under the pointer whatever figures the tab shows beside them.
+                HStack(spacing: 12) {
+                    Text(title).font(MonitorStyle.title)
+                    PageTabPicker(title: title)
+                }
                 // Bounded, so a long program name or path truncates instead of pushing the key figures under the title.
                 if let subtitle {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

@@ -59,7 +59,7 @@ struct InsightsView: View {
 
     private var header: some View {
         DetailPageHeader(padding: MonitorStyle.spacing) {
-            ResourceTitle(title: "History", systemImage: AppRoute.insights.systemImage, color: AppRoute.insights.tint,
+            ResourceTitle(title: "History", systemImage: AppRoute.history.systemImage, color: AppRoute.history.tint,
                           subtitle: "Answers from recorded history")
         } actions: {
             Picker("Range", selection: $model.range) {

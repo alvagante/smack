@@ -130,7 +130,8 @@ struct DevEnvironmentDetailView: View {
                             Text(item.language.rawValue).fontWeight(.medium).frame(width: 90, alignment: .leading)
                             Text(item.executable).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 8)
-                            Text(item.source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            // The PATH mark already says it for runtimes found there.
+                            Text(item.source == "Inherited PATH" ? "" : item.source).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             Text(item.onPath ? "PATH" : "").font(.caption2.weight(.semibold)).foregroundStyle(.teal)
                                 .frame(width: 34, alignment: .trailing)
                                 .help(item.onPath ? "On inherited PATH" : "Outside inherited PATH")
@@ -142,7 +143,7 @@ struct DevEnvironmentDetailView: View {
             }
             .padding(4)
         }
-        .frame(height: min(CGFloat(environments.count) * (SidebarStyle.rowHeight + 2) + 8, 280))
+        .frame(height: min(CGFloat(environments.count) * (SidebarStyle.rowHeight + 2) + 8, 400))
         .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
     }
 

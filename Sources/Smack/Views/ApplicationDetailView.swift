@@ -339,8 +339,8 @@ struct ApplicationDetailView: View {
 
     private func charts(_ app: ApplicationMetrics) -> [AppChart] {
         var charts = [AppChart(title: "CPU", lines: [line("CPU", .blue, .cpuUsage, app)], alwaysShown: true, format: Formatting.percent)]
-        if showsLiveGPU {
-            charts.append(AppChart(title: "GPU", lines: [AppChartLine(title: "GPU", color: .indigo, points: store.recentGPUPoints[app.id] ?? [])], format: Formatting.percent))
+        if showsLiveGPU, let points = store.recentGPUPoints[app.id], !points.isEmpty {
+            charts.append(AppChart(title: "GPU", lines: [AppChartLine(title: "GPU", color: .indigo, points: points)], format: Formatting.percent))
         }
         if model.range != .live {
             charts.append(AppChart(title: "Wakeups", lines: [line("Wakeups", .teal, .wakeups, app)], format: Formatting.wakeups))
