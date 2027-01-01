@@ -333,6 +333,8 @@ struct PanelSettings: Codable, Equatable, Sendable {
     var launchAtLogin = false
     /// Last arranged Summary Tile order and spans; empty keeps the factory layout.
     var summaryLayout = SummaryLayoutSettings()
+    /// Titles of the sidebar groups shown collapsed; they still list the current Page.
+    var collapsedSidebarGroups = ["Work", "Environment"]
     /// Last used Panel or Standard Window frame, restored on the next open.
     var savedWindowFrame: SavedWindowFrame? = nil
 
@@ -366,6 +368,7 @@ struct PanelSettings: Codable, Equatable, Sendable {
         showBackgroundProcesses = c.value(.showBackgroundProcesses, or: d.showBackgroundProcesses)
         launchAtLogin = c.value(.launchAtLogin, or: d.launchAtLogin)
         summaryLayout = c.value(.summaryLayout, or: d.summaryLayout)
+        collapsedSidebarGroups = c.value(.collapsedSidebarGroups, or: d.collapsedSidebarGroups)
         savedWindowFrame = c.value(.savedWindowFrame, or: d.savedWindowFrame)
     }
 }

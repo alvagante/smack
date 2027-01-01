@@ -30,7 +30,10 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     private func updateNavigation(_ change: (inout NavigationState) -> Void) {
         let previous = route
         change(&navigation)
-        if route != previous { environment.routeChanged() }
+        if route != previous {
+            pageSettings.close()
+            environment.routeChanged()
+        }
     }
     private(set) var networkPorts: NetworkPortSnapshot? { willSet { updates.willChange() } }
     private(set) var networkPortsLoading = false { willSet { updates.willChange() } }
@@ -99,6 +102,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     let processDetailViewModel = ProcessDetailViewModel()
     let networkPortsViewModel = NetworkPortsViewModel()
     let settingsViewModel = SettingsViewModel()
+    let pageSettings = PageSettingsState()
     let storageScanModel: StorageScanModel
     let startupItemsModel = StartupItemsModel()
     let environment: EnvironmentMonitoring
@@ -296,6 +300,17 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     }
 
     /// Opens a Project Detail Page on one section; the page takes the section once when it appears.
+    /// Shows a Settings Pane where it lives: over its Page, or in Settings for an app pane.
+    func openSettings(_ pane: SettingsPane) {
+        if let page = pane.route {
+            if route.settingsPane != pane { route = page }
+            pageSettings.open()
+        } else {
+            settingsViewModel.pane = pane
+            route = .settings
+        }
+    }
+
     func openProject(_ root: String, section: ProjectSection = .overview) {
         updateNavigation { $0.openProject(root, section: section) }
     }

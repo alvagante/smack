@@ -17,7 +17,7 @@ enum TimelineSources {
         guard window.duration > limit else { return (window, nil) }
         let span = hours % 24 == 0 ? "\(hours / 24) day\(hours == 24 ? "" : "s")" : "\(hours) hour\(hours == 1 ? "" : "s")"
         return (DateInterval(start: window.end.addingTimeInterval(-limit), end: window.end),
-                "Unified logs cover only the last \(span) of this range. Change it in Settings > Activity Timeline.")
+                "Unified logs cover only the last \(span) of this range. Change it in Timeline > Settings.")
     }
 
     typealias Run = @Sendable (_ executable: String, _ arguments: [String]) async -> CommandRunner.Result

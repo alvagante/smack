@@ -8,7 +8,7 @@ sudo ln -sf /Applications/Smack.app/Contents/Helpers/smack /usr/local/bin/smack
 ```
 
 Smack must be running; `--launch` starts it and waits up to ten seconds for the first sample.
-Turn the CLI, Shortcuts actions and `smack://` links on or off in Settings > Automation.
+Turn the CLI, Shortcuts actions and `smack://` links on or off in App settings > Automation.
 
 ## Commands
 

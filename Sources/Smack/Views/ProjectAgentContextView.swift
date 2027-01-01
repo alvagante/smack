@@ -19,7 +19,7 @@ struct ProjectAgentContextView: View {
             if let contexts {
                 if contexts.isEmpty {
                     ContentUnavailableView("No installed agents", systemImage: "sparkles",
-                        description: Text("Install an AI Agent or enable one in Settings › AI Agents to inspect its project context."))
+                        description: Text("Install an AI Agent or enable one in AI agents › Settings to inspect its project context."))
                 } else {
                     ForEach(contexts) { context in agentGroup(context) }
                 }

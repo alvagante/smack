@@ -122,7 +122,7 @@ struct SecurityView: View {
                         ContentUnavailableView(
                             "Awaiting Checks",
                             systemImage: "shield",
-                            description: Text("Awaiting scheduled collection. Configure posture checks in Settings > Security.")
+                            description: Text("Awaiting scheduled collection. Configure posture checks in Security > Settings.")
                         )
                     }
                     Text("Offline observations, collected after 60 seconds and on the configured background schedule. Unknown means the setting could not be verified. Smack never changes security settings.")

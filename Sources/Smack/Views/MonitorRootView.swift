@@ -116,6 +116,12 @@ struct MonitorRootView: View {
             // Top-aligned and clipped so an oversized route never pushes the navigation header out of view.
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
             .clipped()
+            .environment(\.pageSettings, store.pageSettings)
+            .overlay {
+                if let pane = store.route.settingsPane {
+                    PageSettingsPanel(store: store, pane: pane, state: store.pageSettings)
+                }
+            }
         }
     }
 

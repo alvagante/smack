@@ -95,7 +95,7 @@ A Page about one Application or one Process, organized in tabs.
 _Avoid_: Inspector, info view
 
 **Page Category**:
-One group of Pages (Performance, Health, Activity, Work, Environment, Smack), shared by the sidebar sections and the Summary tiles. Each owns a hue range and each of its Pages a shade of it, used for that Page's icon everywhere.
+One group of Pages (Performance, Health, Activity, Work, Environment, Smack), shared by the collapsible sidebar groups and the Summary tiles. Each owns a hue range and each of its Pages a shade of it, used for that Page's icon everywhere.
 _Avoid_: Section, group
 
 **Summary Tile**:
@@ -405,7 +405,7 @@ A persisted user choice that changes what Smack collects, keeps, or shows.
 _Avoid_: Preference, option, config
 
 **Settings Pane**:
-One sidebar entry of Settings, holding every Setting for one feature.
+One group of Settings holding every Setting for one feature: an app pane, listed in App settings, or a page pane, opened by the Settings button of its Pages.
 _Avoid_: Tab, card, page
 
 **Performance Preset**:
@@ -422,31 +422,37 @@ _Avoid_: Sub-option, advanced setting
 
 ## Populating Settings
 
-Settings mirrors macOS System Settings: a sidebar of Settings Panes, each a grouped form of sections and rows. The building blocks and the step-by-step for adding a row are in the header comment of `Sources/Smack/Views/SettingsView.swift`.
+A Settings Pane is a grouped form of sections and rows, as in macOS System Settings. The building blocks and the step-by-step for adding a row are in the header comment of `Sources/Smack/Views/SettingsView.swift`.
 
-**Where a Setting goes.** Pick the pane by the feature it serves, so one feature's cost can be read and switched off in one place. Panes mirror Summary:
+**Where a Setting goes.** Next to the Page it changes. Every Page has one Settings button, last in its header, that shows its Settings Pane over the Page (`AppRoute.settingsPane`). App settings holds only the app panes, and links to the page panes, so a hidden Page's Settings stay reachable:
 
-| Pane | Owns |
+| App pane | Owns |
 | --- | --- |
 | General | How the Panel opens, sound, login, quit |
-| Appearance | Display-only choices: glass, opacity, chart markers |
+| Appearance | Display-only choices: glass, opacity, title bar |
 | Performance | The Performance Preset, Live Refresh, Battery Slowdown, Memory Budget, Inventory Cache |
-| System | Background system sampling; system events |
-| Processes | Process list scope, background process sampling and inventories, process history, process events, File Activity length |
-| Network | Network Rate, background listening-port sampling, network and connection events |
-| Security | Posture checks, persistence monitoring, security and Startup Item events |
-| Development | Dev servers (Show on Summary, background collection, terminal, editor), Development Environments, Homebrew |
-| Docker | Show on Summary, refresh, live statistics |
-| AI Agents | Show on Summary, agents to look for, custom folders, session events, command line reveal and transcript reading |
-| Other Pages | Show on Summary for Installed Apps and User Home |
-| Alerts | Evaluation master switch, rules, alert events |
-| Activity Timeline | The recording master switch, retention and row cap; per-feature event switches live in each feature pane |
-| Historical Data | Retention, resolution, size limit, Storage Usage, compaction, export and delete |
+| Historical Data | Retention, resolution, size limit, Storage Usage, compaction, export and delete (also opened by Historical data and Insights) |
+| Alerts | Evaluation master switch, rules |
 | Automation | CLI socket, App Intents, URL navigation |
 | Privileged Helper | Superuser Sampling and the helper's install state |
 | About | Version, author, license |
 
-A feature pane reads top to bottom as: Show on Summary (environment pages only), what is collected while the Panel is open, what is collected while it is closed, what is kept as history, and a final "Record on the Activity Timeline" section. A Setting appears in exactly one pane; other panes point to it in a footer instead of repeating it. Add a pane only for a new Summary feature or when at least three Settings share a concern no pane covers. Keep panes grouped in the sidebar as Panel (General, Appearance, Performance), Monitoring (System, Processes, Network, Security), Local environment (Development, Docker, AI Agents, Other Pages), Data (Alerts, Activity Timeline, Historical Data), Integrations (Automation, Privileged Helper), About.
+| Page pane | Owns |
+| --- | --- |
+| Summary | The Last 24 hours card; which Pages are hidden, as links |
+| System metrics | Background system sampling (CPU, GPU, Memory, Disk Activity, Storage, Thermal State, Battery, System details) |
+| Applications | Process list scope, background process sampling and inventories, process history, File Activity length |
+| Network | Network Rate, background listening-port sampling (also Connections) |
+| Security | Posture checks, persistence monitoring (also Startup items and Baselines) |
+| Timeline | The recording master switch, which events are recorded, retention, row cap and read limit, unified log range |
+| Projects | Show page, Project Folders, scan depth |
+| Documents | Saved folders |
+| Dev servers | Show page, background collection, terminal, editor |
+| Docker | Show page, refresh, live statistics |
+| AI agents | Show page, agents to look for, custom folders, command line reveal and transcript reading |
+| Homebrew, Dev environments, User home, Installed apps | Show page |
+
+A page pane reads top to bottom as: Show page (environment pages only), what is collected while the Panel is open, what is collected while it is closed, then what is kept as history. A Setting appears in exactly one pane; other panes point to it in a footer instead of repeating it. Add an app pane only when at least three Settings affect all of Smack and no pane covers them.
 
 A Setting a Performance Preset sets must be added to `PerformancePreset.apply`, or left out on purpose; Security and Activity Timeline Settings stay out, because switching them off trades away coverage rather than resolution.
 

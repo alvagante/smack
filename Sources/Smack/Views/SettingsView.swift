@@ -1,82 +1,103 @@
 import SwiftUI
 import AppKit
 
-/// One sidebar entry of Settings. Order here is sidebar order; `groups` adds the visual gaps.
-/// One pane per feature, mirroring the Summary tiles, so everything that drives one feature's cost sits together.
+/// One group of Settings, holding every Setting for one feature. App panes affect all of Smack and live in Settings;
+/// page panes open from the Settings button of the Pages they configure, and Settings only links to them.
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case general = "General"
     case appearance = "Appearance"
     case performance = "Performance"
+    case history = "Historical Data"
+    case alerts = "Alerts"
+    case automation = "Automation"
+    case helper = "Privileged Helper"
+    case about = "About"
+    case summary = "Summary"
     case system = "System"
     case processes = "Processes"
     case network = "Network"
     case security = "Security"
-    case development = "Development"
+    case activity = "Activity Timeline"
+    case projects = "Projects"
+    case documents = "Documents"
+    case devServers = "Dev Servers"
     case docker = "Docker"
     case agents = "AI Agents"
-    case otherPages = "Other Pages"
-    case alerts = "Alerts"
-    case activity = "Activity Timeline"
-    case history = "Historical Data"
-    case automation = "Automation"
-    case helper = "Privileged Helper"
-    case about = "About"
+    case homebrew = "Homebrew"
+    case devEnvironments = "Development Environments"
+    case userHome = "User Home"
+    case installedApps = "Installed Apps"
 
     var id: String { rawValue }
 
-    /// The main sidebar page this pane configures. Its name, icon and color are used so the two sidebars match.
+    /// The Page a link to this pane opens, nil for app panes. Its name, icon and color are used, except for System,
+    /// which several Pages share equally.
     var route: AppRoute? {
         switch self {
+        case .summary: .summary
+        case .system: .resource(.cpu)
         case .processes: .applications
         case .network: .resource(.network)
         case .security: .security
+        case .activity: .timeline
+        case .projects: .projects
+        case .documents: .documents
+        case .devServers: .devServers
         case .docker: .docker
         case .agents: .agents
-        case .activity: .timeline
-        case .history: .history
-        default: nil
+        case .homebrew: .homebrew
+        case .devEnvironments: .devEnvironments
+        case .userHome: .userHome
+        case .installedApps: .installedApps
+        case .general, .appearance, .performance, .history, .alerts, .automation, .helper, .about: nil
         }
     }
 
-    var title: String { route?.title ?? rawValue }
+    var title: String {
+        switch self {
+        case .system: "System metrics"
+        default: route?.title ?? rawValue
+        }
+    }
+
+    /// The Pages whose Settings button opens this pane, in sidebar order.
+    var pages: [AppRoute] {
+        ([.summary] + RouteCategory.allCases.flatMap(\.catalog)).filter { $0.settingsPane == self }
+    }
 
     var systemImage: String {
-        if let route { return route.systemImage }
         switch self {
-        case .general: return "gearshape.fill"
-        case .appearance: return "circle.lefthalf.filled"
-        case .performance: return "gauge.with.dots.needle.67percent"
-        case .system: return "cpu"
-        case .development: return "hammer.fill"
-        case .otherPages: return "square.grid.2x2.fill"
-        case .alerts: return "bell.badge.fill"
-        case .automation: return "terminal.fill"
-        case .helper: return "lock.shield.fill"
-        case .about: return "info.circle.fill"
-        default: return "circle"
+        case .general: "gearshape.fill"
+        case .appearance: "circle.lefthalf.filled"
+        case .performance: "gauge.with.dots.needle.67percent"
+        case .history: AppRoute.history.systemImage
+        case .alerts: "bell.badge.fill"
+        case .automation: "terminal.fill"
+        case .helper: "lock.shield.fill"
+        case .about: "info.circle.fill"
+        default: route?.systemImage ?? "circle"
         }
     }
 
     var tint: Color {
-        if let route { return route.tint }
         switch self {
-        case .general, .about, .otherPages: return .gray
-        case .appearance: return Color(white: 0.2)
-        case .performance: return .orange
-        case .system: return .blue
-        case .development: return .brown
-        case .alerts: return .purple
-        case .automation, .helper: return .indigo
-        default: return .blue
+        case .general, .about: .gray
+        case .appearance: Color(white: 0.2)
+        case .performance: .orange
+        case .history: AppRoute.history.tint
+        case .alerts: .purple
+        case .automation, .helper: .indigo
+        default: route?.tint ?? .gray
         }
     }
 
-    /// Sidebar groups, separated by a gap as in System Settings.
-    /// Panel, monitored resources, local environment pages, stored data, integrations.
+    /// App panes in the order of the Settings sidebar, separated by a gap as in System Settings.
     static var groups: [[SettingsPane]] {
-        [[.general, .appearance, .performance], [.system, .processes, .network, .security],
-         [.development, .docker, .agents, .otherPages], [.alerts, .activity, .history], [.automation, .helper], [.about]]
+        [[.general, .appearance, .performance], [.history, .alerts], [.automation, .helper], [.about]]
     }
+
+    /// Page panes, listed below the app panes as links so a hidden Page's Settings stay reachable.
+    static var pagePanes: [SettingsPane] { allCases.filter { $0.route != nil } }
 }
 
 @MainActor
@@ -103,40 +124,46 @@ final class SettingsViewModel: ObservableObject {
 /// `Toggle` with a `SettingsLabel` for switches, `Picker` for choices, `StepperRow` for counts and durations,
 /// `IntervalRow` for optional intervals, `FolderListRows` for folder lists. Put explanations in `help:` (shown on
 /// the ⓘ) and consequences in a section footer. Bind with `binding(_:)` only for settings the scheduler reads (it restarts sampling);
-/// everything else uses `localBinding(_:)`, and `MonitorStore` pushes it to the page monitors. Event switches go in the
-/// pane's `timelineSection`, environment page master switches are `summaryToggle(_:)`.
+/// everything else uses `localBinding(_:)`, and `MonitorStore` pushes it to the page monitors. Event switches go in
+/// `activityPane`, environment page master switches are `summaryToggle(_:)`.
 struct SettingsView: View {
     @ObservedObject var store: MonitorStore
     @ObservedObject private var settings: SettingsStore
     @ObservedObject private var model: SettingsViewModel
+    /// The one pane to show without the sidebar, for a Page's Settings button; nil shows all of Settings.
+    private let page: SettingsPane?
     /// Action invoked when requesting full application shutdown from settings.
     var onQuit: () -> Void = { _ = NSApplication.shared.sendAction(#selector(AppDelegate.requestQuit(_:)), to: nil, from: nil) }
 
     /// Initializes the settings view.
     /// - Parameters:
     ///   - store: Primary monitor store providing settings and view model references.
+    ///   - page: Shows only this pane, for a Page's Settings button.
     ///   - onQuit: Callback invoked upon clicking a Quit control.
-    init(store: MonitorStore, onQuit: @escaping () -> Void = { _ = NSApplication.shared.sendAction(#selector(AppDelegate.requestQuit(_:)), to: nil, from: nil) }) {
+    init(store: MonitorStore, page: SettingsPane? = nil, onQuit: @escaping () -> Void = { _ = NSApplication.shared.sendAction(#selector(AppDelegate.requestQuit(_:)), to: nil, from: nil) }) {
         self.store = store
         settings = store.settingsStore
         model = store.settingsViewModel
+        self.page = page
         self.onQuit = onQuit
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            paneSidebar
-            Divider()
-            VStack(spacing: 0) {
-                ResourceTitle(title: model.pane.title, systemImage: model.pane.systemImage, color: model.pane.tint)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(MonitorStyle.inset)
-                Divider()
-                Form { pane(model.pane) }
-                    .formStyle(.grouped)
-                    .toggleStyle(.switch)
-                    .id(model.pane)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+        Group {
+            if let page {
+                form(page)
+            } else {
+                HStack(spacing: 0) {
+                    paneSidebar
+                    Divider()
+                    VStack(spacing: 0) {
+                        ResourceTitle(title: model.pane.title, systemImage: model.pane.systemImage, color: model.pane.tint)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(MonitorStyle.inset)
+                        Divider()
+                        form(model.pane)
+                    }
+                }
             }
         }
         .background(MonitorStyle.page)
@@ -150,23 +177,37 @@ struct SettingsView: View {
         }
     }
 
+    private func form(_ shown: SettingsPane) -> some View {
+        Form { pane(shown) }
+            .formStyle(.grouped)
+            .toggleStyle(.switch)
+            .id(shown)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     private var paneSidebar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SidebarStyle.groupSpacing) {
                 ForEach(Array(SettingsPane.groups.enumerated()), id: \.offset) { _, group in
                     VStack(spacing: SidebarStyle.rowSpacing) {
                         ForEach(group) { pane in
-                            Button { model.pane = pane } label: {
-                                HStack(spacing: SidebarStyle.iconSpacing) {
-                                    SettingsIcon(systemImage: pane.systemImage, tint: pane.tint)
-                                        .accessibilityHidden(true)
-                                    Text(pane.title)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                            .buttonStyle(DetailNavigationStyle(selected: model.pane == pane))
+                            Button { model.pane = pane } label: { paneLabel(pane) }
+                                .buttonStyle(DetailNavigationStyle(selected: model.pane == pane))
                         }
+                    }
+                }
+                VStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
+                    SidebarHeader(title: "Page settings")
+                    ForEach(SettingsPane.pagePanes) { pane in
+                        Button { store.openSettings(pane) } label: {
+                            HStack(spacing: 4) {
+                                paneLabel(pane)
+                                Image(systemName: "arrow.up.forward").font(.caption2).foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(DetailNavigationStyle(selected: false))
+                        .help("Open \(pane.route?.title ?? pane.title) with its Settings")
                     }
                 }
             }.padding(SidebarStyle.padding)
@@ -174,6 +215,16 @@ struct SettingsView: View {
         .frame(minWidth: 184, idealWidth: 208, maxWidth: 224)
         .background(MonitorStyle.sidebar)
         .accessibilityLabel("Settings panes")
+    }
+
+    private func paneLabel(_ pane: SettingsPane) -> some View {
+        HStack(spacing: SidebarStyle.iconSpacing) {
+            SettingsIcon(systemImage: pane.systemImage, tint: pane.tint)
+                .accessibilityHidden(true)
+            Text(pane.title)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
     }
 
     @ViewBuilder private func pane(_ pane: SettingsPane) -> some View {
@@ -185,10 +236,16 @@ struct SettingsView: View {
         case .processes: processesPane
         case .network: networkPane
         case .security: securityPane
-        case .development: developmentPane
+        case .summary: summaryPane
+        case .projects: projectsPane
+        case .documents: documentsPane
+        case .devServers: devServersPane
+        case .homebrew: homebrewPane
+        case .devEnvironments: devEnvironmentsPane
+        case .userHome: userHomePane
+        case .installedApps: installedAppsPane
         case .docker: dockerPane
         case .agents: agentsPane
-        case .otherPages: otherPagesPane
         case .alerts:
             Section {
                 Toggle(isOn: localBinding(\.automation.alertsEnabled)) {
@@ -197,11 +254,6 @@ struct SettingsView: View {
                 }
             }
             AlertsSettingsView(store: store, rules: store.alertRules).disabled(!settings.settings.automation.alertsEnabled)
-            timelineSection {
-                Toggle(isOn: binding(\.activity.recordAlertEvents)) {
-                    SettingsLabel("Alerts", help: "Fired alerts, including suppressed notifications.")
-                }
-            }
         case .activity: activityPane
         case .history: historyPane
         case .automation: automationPane
@@ -434,11 +486,6 @@ struct SettingsView: View {
         } footer: {
             SettingsFooter("While the panel is open, metrics follow Refresh in Performance. Temperatures, fans and per-process GPU time are read only while a page showing them is open.")
         }
-        timelineSection {
-            Toggle(isOn: binding(\.activity.recordSystemEvents)) {
-                SettingsLabel("System", help: "Volumes, sleep/wake, power source, thermal and memory pressure.", subtitle: "<1 KB/h")
-            }
-        }
     }
 
     @ViewBuilder private var processesPane: some View {
@@ -472,11 +519,6 @@ struct SettingsView: View {
                 StepperRow(title: "Per-minute process data", help: "How long one-minute process rows are kept. Never longer than Retention. This is usually the biggest part of the database.", text: "\(settings.settings.history.processMinuteRetentionDays) days", value: binding(\.history.processMinuteRetentionDays), range: CollectionSettings.processMinuteRetentionRange)
             }
         }
-        timelineSection {
-            Toggle(isOn: binding(\.activity.recordProcessEvents)) {
-                SettingsLabel("Processes", help: "Process started and exited. About 300 bytes per event; a build-heavy Mac can reach 1 MB per hour, a quiet one a few tens of KB.", subtitle: "~30 KB-1 MB/h")
-            }
-        }
         Section {
             Picker(selection: localBinding(\.sampling.fileActivitySeconds)) {
                 ForEach(CollectionSettings.fileActivityChoices, id: \.self) { Text("\($0) seconds").tag($0) }
@@ -508,22 +550,7 @@ struct SettingsView: View {
         } header: {
             Text("While the panel is closed")
         } footer: {
-            SettingsFooter("Dev servers can also keep port sampling running in the background; see Development.")
-        }
-        timelineSection {
-            Toggle(isOn: binding(\.activity.recordNetworkEvents)) {
-                SettingsLabel("Network", help: "Listening ports opened or closed, interface and address changes.", subtitle: "<10 KB/h")
-            }
-            if settings.settings.activity.recordNetworkEvents {
-                Toggle(isOn: binding(\.activity.recordConnectionEvents)) {
-                    SettingsLabel("Include connections", help: "Adds opened/closed events for every non-listening socket, outbound or inbound. Can be noisy and grows the event store faster.", subtitle: "~0.1-1 MB/h")
-                }
-            }
-        } warning: {
-            if settings.settings.activity.recordNetworkEvents && settings.settings.activity.recordConnectionEvents {
-                Label("Connection events can be very frequent on busy machines. Event rows are capped, so older events drop sooner.", systemImage: "exclamationmark.triangle")
-                    .font(.caption).foregroundStyle(.orange)
-            }
+            SettingsFooter("Dev servers can also keep port sampling running in the background; see its Settings.")
         }
     }
 
@@ -549,22 +576,16 @@ struct SettingsView: View {
                 .disabled(!settings.settings.security.watchPersistence)
         } header: { Text("Persistence monitoring") }
         footer: { SettingsFooter("Scheduled scans add periodic tool/helper work. File changes can cause CPU and disk bursts, especially with enrichment enabled; production impact is unmeasured. Collection switches stop work. Activity Timeline recording switches only control stored events. Cached results remain available when collection is off.") }
-        timelineSection {
-            Toggle(isOn: binding(\.activity.recordSecurityEvents)) {
-                SettingsLabel("Security", help: "Security posture and persistence file changes.")
-            }
-            Toggle(isOn: binding(\.activity.recordStartupEvents)) {
-                SettingsLabel("Startup items", help: "Login items, launch agents and daemons added, removed or changed.", subtitle: "<1 KB/h")
-            }
-        }
     }
 
-    @ViewBuilder private var developmentPane: some View {
-        Section("Dev servers") {
+    @ViewBuilder private var devServersPane: some View {
+        Section {
             summaryToggle(.devServers)
             Toggle(isOn: binding(\.devTools.backgroundDevServersEnabled)) {
                 SettingsLabel("Collect dev servers in background", help: "Keeps listening-port sampling and dev server detection running while the panel is closed, even with Listening ports off in Network.")
             }
+        }
+        Section {
             Picker("Terminal", selection: binding(\.devTools.terminalApp)) {
                 ForEach(ProjectApplications.installed(ProjectApplications.terminals), id: \.id) { app in
                     Text(app.name).tag(app.id)
@@ -576,24 +597,41 @@ struct SettingsView: View {
                     Text(app.name).tag(Optional(app.id))
                 }
             }
+        } header: {
+            Text("Open with")
+        } footer: {
+            SettingsFooter("Also used by Projects.")
+        }
+    }
+
+    @ViewBuilder private var projectsPane: some View {
+        Section {
+            summaryToggle(.projects)
         }
         Section {
-            summaryToggle(.devEnvironments)
-            summaryToggle(.projects)
+            FolderListRows(folders: localBinding(\.devTools.devProjectFolders), addTitle: "Add Project Folder…", empty: "No project folders")
             StepperRow(title: "Project scan depth", help: "Directory levels searched below each project folder for virtual environments, project-local runtimes and Git repositories.",
                        text: "\(settings.settings.devTools.devScanDepth) levels", value: localBinding(\.devTools.devScanDepth), range: CollectionSettings.devScanDepthRange)
-            FolderListRows(folders: localBinding(\.devTools.devProjectFolders), addTitle: "Add Project Folder…", empty: "No project folders")
         } header: {
-            Text("Development environments and projects")
+            Text("Project folders")
         } footer: {
-            SettingsFooter("Directory entries and .git files only, while Projects or its Summary tile is visible. Git status and the last commit run only for the repository you open. A selected folder is scanned to the project scan depth, never the whole home directory.")
+            SettingsFooter("Also searched by Dev environments. Directory entries and .git files only, while Projects or its Summary tile is visible. Git status and the last commit run only for the repository you open. A selected folder is scanned to the project scan depth, never the whole home directory.")
         }
+    }
+
+    @ViewBuilder private var devEnvironmentsPane: some View {
+        Section {
+            summaryToggle(.devEnvironments)
+        } footer: {
+            SettingsFooter("Project folders and the scan depth are set in Projects. How long results are reused is set by Reuse inventories in Performance.")
+        }
+    }
+
+    @ViewBuilder private var homebrewPane: some View {
         Section {
             summaryToggle(.homebrew)
-        } header: {
-            Text("Homebrew")
         } footer: {
-            SettingsFooter("How long Development environment and Homebrew results are reused is set by Reuse inventories in Performance.")
+            SettingsFooter("How long results are reused is set by Reuse inventories in Performance.")
         }
     }
 
@@ -609,7 +647,7 @@ struct SettingsView: View {
                 SettingsLabel("Live container statistics", help: "CPU, memory, network and block I/O per container. The most expensive Docker query; off shows container state only.")
             }
         } footer: {
-            SettingsFooter("Expected CPU and daemon work on each refresh; live statistics add per-container queries. Only on request stops automatic refresh. Hiding Docker from Summary stops its discovery, unless Dev servers need container names. Production CPU/energy costs vary with container count.")
+            SettingsFooter("Expected CPU and daemon work on each refresh; live statistics add per-container queries. Only on request stops automatic refresh. Hiding Docker stops its discovery, unless Dev servers need container names. Production CPU/energy costs vary with container count.")
         }
     }
 
@@ -647,34 +685,54 @@ struct SettingsView: View {
         } footer: {
             SettingsFooter("Running sessions are tracked on every process sample only while AI Agents or Projects is on Summary, session events are recorded, or an enabled alert rule uses agent sessions. Otherwise tracking stops, and the sessions list, the CLI, dev server links, project pages and listener event attribution show none.")
         }
-        timelineSection {
-            Toggle(isOn: binding(\.activity.recordAgentEvents)) {
-                SettingsLabel("Agent sessions", help: "Agent session started and ended. Also keeps session tracking running while AI Agents is hidden from Summary.")
-            }
-        }
     }
 
-    @ViewBuilder private var otherPagesPane: some View {
+    @ViewBuilder private var documentsPane: some View {
         Section {
             FolderListRows(folders: localBinding(\.devTools.documentFolders), addTitle: "Add Documents Folder…", empty: "No saved folders")
         } header: {
-            Text("Documents")
+            Text("Folders")
         } footer: {
             SettingsFooter("Saved locations are available in Documents. Search or browse one folder at a time; adding folders does not start a scan.")
         }
+    }
+
+    @ViewBuilder private var installedAppsPane: some View {
         Section {
             summaryToggle(.installedApps)
-        } header: {
-            Text("Installed Apps")
         } footer: {
             SettingsFooter("Lists application bundles in /Applications and ~/Applications.")
         }
+    }
+
+    @ViewBuilder private var userHomePane: some View {
         Section {
             summaryToggle(.userHome)
-        } header: {
-            Text("User Home")
         } footer: {
-            SettingsFooter("Browses dotfiles, configuration, preferences, launch agents and containers. Configure Dev servers, Development Environments and Homebrew in Development. Docker and AI Agents have their own settings panes.")
+            SettingsFooter("Browses dotfiles, configuration, preferences, launch agents and containers.")
+        }
+    }
+
+    @ViewBuilder private var summaryPane: some View {
+        Section {
+            Toggle(isOn: binding(\.history.showInsightsDigest)) {
+                SettingsLabel("Last 24 hours card", help: "Peaks, top consumers, disk writes and notable events from stored history. Reads take about a second, at most every five minutes while Summary is shown; nothing is written. Minimal performance turns it off.",
+                              subtitle: "Reads only")
+            }
+        }
+        Section {
+            ForEach(SummaryPage.allCases, id: \.self) { page in
+                LabeledContent(page.route.title) {
+                    HStack {
+                        Text(settings.settings.shows(page) ? "Shown" : "Hidden")
+                        if let pane = page.route.settingsPane { Button("Settings") { store.openSettings(pane) } }
+                    }
+                }
+            }
+        } header: {
+            Text("Pages you can hide")
+        } footer: {
+            SettingsFooter("Hiding a page also stops its discovery. Arrange on Summary changes the order and size of its tiles.")
         }
     }
 
@@ -684,10 +742,45 @@ struct SettingsView: View {
                 SettingsLabel("Record activity", help: "Master switch. When off, no timeline events are stored or shown. Metric history is unaffected.")
             }
         } footer: {
-            SettingsFooter("Smack records events only while it is running. Recording adds disk writes, roughly 335 bytes per event before retention/compaction. Off stops event storage, while collectors and enabled alert rules keep running. Which events are recorded is chosen in each feature's pane: System, Processes, Network, Security, AI Agents and Alerts.")
+            SettingsFooter("Smack records events only while it is running. Recording adds disk writes, roughly 335 bytes per event before retention/compaction. Off stops event storage, while collectors and enabled alert rules keep running.")
         }
         if settings.settings.activity.recordActivity {
             Section {
+                Toggle(isOn: binding(\.activity.recordProcessEvents)) {
+                    SettingsLabel("Processes", help: "Process started and exited. About 300 bytes per event; a build-heavy Mac can reach 1 MB per hour, a quiet one a few tens of KB.", subtitle: "~30 KB-1 MB/h")
+                }
+                Toggle(isOn: binding(\.activity.recordNetworkEvents)) {
+                    SettingsLabel("Network", help: "Listening ports opened or closed, interface and address changes.", subtitle: "<10 KB/h")
+                }
+                if settings.settings.activity.recordNetworkEvents {
+                    Toggle(isOn: binding(\.activity.recordConnectionEvents)) {
+                        SettingsLabel("Include connections", help: "Adds opened/closed events for every non-listening socket, outbound or inbound. Can be noisy and grows the event store faster.", subtitle: "~0.1-1 MB/h")
+                    }
+                }
+                Toggle(isOn: binding(\.activity.recordSystemEvents)) {
+                    SettingsLabel("System", help: "Volumes, sleep/wake, power source, thermal and memory pressure.", subtitle: "<1 KB/h")
+                }
+                Toggle(isOn: binding(\.activity.recordSecurityEvents)) {
+                    SettingsLabel("Security", help: "Security posture and persistence file changes.")
+                }
+                Toggle(isOn: binding(\.activity.recordStartupEvents)) {
+                    SettingsLabel("Startup items", help: "Login items, launch agents and daemons added, removed or changed.", subtitle: "<1 KB/h")
+                }
+                Toggle(isOn: binding(\.activity.recordAgentEvents)) {
+                    SettingsLabel("Agent sessions", help: "Agent session started and ended. Also keeps session tracking running while AI Agents is hidden from Summary.")
+                }
+                Toggle(isOn: binding(\.activity.recordAlertEvents)) {
+                    SettingsLabel("Alerts", help: "Fired alerts, including suppressed notifications.")
+                }
+            } header: {
+                Text("Record")
+            } footer: {
+                if settings.settings.activity.recordNetworkEvents && settings.settings.activity.recordConnectionEvents {
+                    Label("Connection events can be very frequent on busy machines. Event rows are capped, so older events drop sooner.", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+            }
+            Section("Keep") {
                 StepperRow(title: "Event retention", help: "How long timeline events are kept. Events are also capped in number.", text: "\(settings.settings.activity.eventRetentionDays) days", value: binding(\.activity.eventRetentionDays), range: CollectionSettings.eventRetentionRange)
                 StepperRow(title: "Maximum events", help: "The most events kept, regardless of retention. Over it, the oldest process and connection events are deleted first, then the oldest of any kind. About 335 bytes each on disk.",
                            text: settings.settings.activity.maximumEventRows.formatted(), value: binding(\.activity.maximumEventRows), range: CollectionSettings.maximumEventRowsRange, step: 10_000)
@@ -734,17 +827,7 @@ struct SettingsView: View {
             StepperRow(title: "Full resolution", help: "Older samples are kept as one-minute averages and peaks.", text: "\(settings.settings.history.fullResolutionHours) hours", value: binding(\.history.fullResolutionHours), range: 1...168)
             StepperRow(title: "Storage limit", help: "When reached, process history older than an hour is compacted to one-minute points, then the oldest process history is deleted; system history is deleted only as a last resort. Freed space is reused by new history; the file itself is shrunk only once it grows a quarter past the limit.", text: "\(settings.settings.history.historyStorageLimitMB) MB", value: binding(\.history.historyStorageLimitMB), range: 25...10_000, step: 25)
         } footer: {
-            SettingsFooter("Process history, usually the largest part, is set in Processes. History is written to disk in batches every 30 seconds and before sleep or quit; a crash loses at most the last batch.")
-        }
-        Section {
-            Toggle(isOn: binding(\.history.showInsightsDigest)) {
-                SettingsLabel("Last 24 hours card on Summary", help: "Peaks, top consumers, disk writes and notable events from stored history. Reads take about a second, at most every five minutes while Summary is shown; nothing is written. Minimal performance turns it off.",
-                              subtitle: "Reads only")
-            }
-        } header: {
-            Text("Insights")
-        } footer: {
-            SettingsFooter("Insights use what is already recorded: process history for disk writes and spike attribution, process events for churn, and connection events (Network) for new destinations.")
+            SettingsFooter("Process history, usually the largest part, is set in Applications. Insights use what is recorded: process history for disk writes and spike attribution, and Timeline events for churn and new destinations. History is written to disk in batches every 30 seconds and before sleep or quit; a crash loses at most the last batch.")
         }
         Section {
             if let usage = model.usage {
@@ -806,29 +889,6 @@ struct SettingsView: View {
         } footer: {
             if let error = settings.errorMessage ?? model.exportError {
                 Text(error).font(.caption).foregroundStyle(.red)
-            }
-        }
-    }
-
-    /// The Activity Timeline switches a feature owns, under one header in every feature pane. They depend on the
-    /// Record activity master switch, so they are hidden (keeping their values) while it is off.
-    @ViewBuilder private func timelineSection<Rows: View, Warning: View>(@ViewBuilder _ rows: () -> Rows,
-                                                                         @ViewBuilder warning: () -> Warning = { EmptyView() }) -> some View {
-        if settings.settings.activity.recordActivity {
-            Section {
-                rows()
-            } header: {
-                Text("Record on the Activity Timeline")
-            } footer: {
-                warning()
-            }
-        } else {
-            Section {
-                LabeledContent("Record activity is off") {
-                    Button(SettingsPane.activity.title) { model.pane = .activity }
-                }
-            } header: {
-                Text("Record on the Activity Timeline")
             }
         }
     }

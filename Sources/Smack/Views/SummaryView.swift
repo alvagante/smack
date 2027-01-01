@@ -497,6 +497,7 @@ private struct SummaryHero: View {
                 .help(arranging
                       ? "Finish arranging Summary Tiles"
                       : "Reorder and resize Summary Tiles; the layout is saved for next time")
+            PageSettingsButton()
         }
     }
 
@@ -581,7 +582,7 @@ private struct LighterRecordingNotice: View {
             Image(systemName: "leaf.fill").foregroundStyle(.green)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Recording is lighter while Smack is closed").font(.callout.weight(.medium))
-                Text("History now keeps the system every 30 s and the 20 busiest processes every 60 s, instead of every 5 and 10 s for all of them. Starts and exits between two samples are missed, and alerts can come up to a minute later. You can change this in Settings.")
+                Text("History now keeps the system every 30 s and the 20 busiest processes every 60 s, instead of every 5 and 10 s for all of them. Starts and exits between two samples are missed, and alerts can come up to a minute later. You can change this in the Settings of CPU and Applications.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)

@@ -94,7 +94,7 @@ struct SessionTimelineView: View {
     private var notice: String? {
         switch model.phase {
         case .missing(let reason): reason
-        case .off: "Read session transcripts is off in Settings › AI Agents, so only processes are shown."
+        case .off: "Read session transcripts is off in AI agents › Settings, so only processes are shown."
         default: nil
         }
     }
@@ -109,7 +109,7 @@ struct SessionTimelineView: View {
             ContentUnavailableView("No transcript yet", systemImage: "doc.text.magnifyingglass", description: Text(reason))
         case .off:
             ContentUnavailableView("Session transcripts are off", systemImage: "eye.slash",
-                description: Text("Turn on Read session transcripts in Settings › AI Agents to see prompts, answers, commands and MCP calls."))
+                description: Text("Turn on Read session transcripts in AI agents › Settings to see prompts, answers, commands and MCP calls."))
         case .ready:
             ContentUnavailableView("Nothing recorded yet", systemImage: "clock",
                 description: Text("Events appear here as the agent writes its transcript."))

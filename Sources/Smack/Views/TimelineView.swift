@@ -385,7 +385,7 @@ struct TimelineView: View {
                 ResourceTitle(title: "Timeline", systemImage: "list.bullet.rectangle", color: AppRoute.timeline.tint,
                               subtitle: "Changes " + model.windowPhrase)
             } actions: {
-                settingsBox
+                EmptyView()
             } overview: {
                 ResourceStatsRow(headline: model.loading ? "…" : model.loadFailed ? "–" : String(model.loaded.count), unit: "events", stats: [
                     ResourceStat(title: "Matching", systemImage: "line.3.horizontal.decrease.circle", value: model.loading ? "Loading…" : model.loadFailed ? "Unavailable" : String(model.filtered.count)),
@@ -533,63 +533,6 @@ struct TimelineView: View {
             }
             Text(note).foregroundStyle(.secondary)
         }.font(.caption2)
-    }
-
-    /// Same limit as Settings › Timeline › Timeline read limit: how many newest events this page loads.
-    private var readLimitControl: some View {
-        HStack(spacing: 6) {
-            Text("Timeline read limit").foregroundStyle(.secondary)
-            Text(settingsStore.settings.activity.timelineReadLimit.formatted()).monospacedDigit()
-            Stepper("Timeline read limit", value: readLimit, in: CollectionSettings.timelineReadLimitRange, step: 500)
-                .labelsHidden()
-        }
-        .help("Newest events the Timeline loads for the selected window. Filters and search work on these; older events in the window are shaded as not loaded. Higher values use more memory and slow the page.")
-    }
-
-    /// Page-level settings, framed so they read apart from the filters below.
-    private var settingsBox: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            readLimitControl
-            recordingToggles
-        }
-        .font(.caption)
-        .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 8)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.secondary.opacity(0.3)))
-        .overlay(alignment: .topLeading) {
-            Text("Settings")
-                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                .padding(.horizontal, 6).padding(.vertical, 1)
-                .background(.background, in: Capsule())
-                .overlay(Capsule().strokeBorder(.secondary.opacity(0.3)))
-                .offset(x: 10, y: -8)
-        }
-        .padding(.top, 8)
-    }
-
-    /// Same switches as Settings › Processes/Network › Timeline: whether new events of these groups are recorded.
-    private var recordingToggles: some View {
-        HStack(spacing: 10) {
-            Text("Record").foregroundStyle(.secondary)
-            Toggle("Processes", isOn: activityBinding(\.recordProcessEvents))
-                .help("Record process started and exited events. Already recorded events stay.")
-            Toggle("Network", isOn: activityBinding(\.recordNetworkEvents))
-                .help("Record listening port, interface and address events. Already recorded events stay.")
-        }
-        .toggleStyle(.switch).controlSize(.mini)
-        .disabled(!settingsStore.settings.activity.recordActivity)
-    }
-
-    private func activityBinding(_ keyPath: WritableKeyPath<ActivitySettings, Bool>) -> Binding<Bool> {
-        Binding(get: { settingsStore.settings.activity[keyPath: keyPath] }, set: { value in
-            settingsStore.update { $0.activity[keyPath: keyPath] = value }
-        })
-    }
-
-    private var readLimit: Binding<Int> {
-        Binding(get: { settingsStore.settings.activity.timelineReadLimit }, set: { value in
-            settingsStore.update { $0.activity.timelineReadLimit = value }
-        })
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {

@@ -31,6 +31,24 @@ import Testing
         #expect(sections.allSatisfy { !$0.routes.isEmpty })
     }
 
+    @Test func collapsedGroupsKeepOnlyTheCurrentPage() throws {
+        let sections = MonitorNavigation.sections(settings: CollectionSettings(), hasBattery: true)
+        let work = try #require(sections.first { $0.title == "Work" })
+        #expect(MonitorNavigation.visibleRoutes(work, collapsed: [], current: .summary) == work.routes)
+        #expect(MonitorNavigation.visibleRoutes(work, collapsed: ["Work"], current: .summary).isEmpty)
+        #expect(MonitorNavigation.visibleRoutes(work, collapsed: ["Work"], current: .docker) == [.docker])
+        let smack = try #require(sections.last)
+        #expect(MonitorNavigation.visibleRoutes(smack, collapsed: [smack.title], current: nil) == [.settings], "Settings stays in reach")
+    }
+
+    @Test func collapsedGroupsAreRemembered() throws {
+        #expect(CollectionSettings().panel.collapsedSidebarGroups == ["Work", "Environment"])
+        var settings = CollectionSettings()
+        settings.panel.collapsedSidebarGroups = []
+        let decoded = try JSONDecoder().decode(CollectionSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded.panel.collapsedSidebarGroups.isEmpty)
+    }
+
     @Test func sidebarSectionsAreRouteCategories() {
         let sections = MonitorNavigation.sections(settings: CollectionSettings(), hasBattery: true).dropFirst()
         #expect(sections.map(\.title) == RouteCategory.allCases.map(\.title))

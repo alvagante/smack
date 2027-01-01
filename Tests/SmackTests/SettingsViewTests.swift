@@ -81,11 +81,13 @@ import Testing
         #expect(quitTriggered == true)
     }
 
-    @Test func everySettingsPaneIsInOneSidebarGroup() {
+    @Test func everySettingsPaneIsListedOnce() {
         let panes = SettingsPane.groups.flatMap { $0 }
         #expect(panes.first == .general)
         #expect(panes.last == .about)
         #expect(Set(panes).count == panes.count)
-        #expect(Set(SettingsPane.allCases) == Set(panes), "every pane is in a sidebar group")
+        #expect(panes.allSatisfy { $0.route == nil }, "app panes stay in Settings")
+        #expect(Set(panes).isDisjoint(with: SettingsPane.pagePanes))
+        #expect(Set(SettingsPane.allCases) == Set(panes + SettingsPane.pagePanes), "every pane is a group entry or a page link")
     }
 }

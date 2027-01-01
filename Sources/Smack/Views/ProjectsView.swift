@@ -260,10 +260,6 @@ struct ProjectsView: View {
                 if model.loading { ProgressView().controlSize(.small) }
                 ToolbarIconButton(title: "Add project folder…", systemImage: "folder.badge.plus", color: .blue, action: addFolder)
                     .disabled(model.loading)
-                ToolbarIconButton(title: "Manage project folders…", systemImage: "gearshape", color: .gray) {
-                    store.settingsViewModel.pane = .development
-                    store.route = .settings
-                }
                 RefreshButton { Task { await model.refresh() } }.disabled(model.loading || model.measuring || model.loadingStatuses)
             } overview: {
                 overview
@@ -913,8 +909,8 @@ struct ProjectDockerSection: View {
             }
             Text(enabled
                  ? (model.liveStats ? "Statistics refresh with the Docker inventory while this tab is open."
-                                    : "Container statistics: Off in Settings › Docker.")
-                 : "Container statistics: Off. Show Docker on Summary in Settings › Docker to collect them.")
+                                    : "Container statistics: Off in Docker › Settings.")
+                 : "Container statistics: Off. Show Docker on Summary in Docker › Settings to collect them.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .onAppear {

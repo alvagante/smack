@@ -996,7 +996,7 @@ private struct SpikeAttributionStrip: View {
                 }
             }
             if !processHistory {
-                Text("Process history is off (Settings > Processes), so recent windows have no programs to attribute.")
+                Text("Process history is off (Applications > Settings), so recent windows have no programs to attribute.")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             if !attribution.unattributable.isEmpty {
@@ -1043,7 +1043,7 @@ struct SubjectHistoryChart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !settings.settings.history.recordProcessHistory {
-                Text("Process history is off (Settings > Processes), so this chart has no samples.")
+                Text("Process history is off (Applications > Settings), so this chart has no samples.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             HistoryView(store: store, model: model, showsProgramList: false, showsHeader: false)

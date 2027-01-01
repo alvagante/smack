@@ -143,7 +143,7 @@ struct InsightsView: View {
                      summary: "\(model.churn.count) programs · \(model.churn.filter(\.restartsOften).count) restart often",
                      caption: "Programs by starts in the range. \"Restarts often\" means launchd started it at least \(ProcessChurn.minimumLaunchdStarts) times, at least once an hour, living \(Int(ProcessChurn.maximumAverageLifetime / 60)) minutes or less on average, outside system paths. Exit status is not recorded, so this does not mean it crashed.", isExpanded: $churnExpanded) {
             if !sources.processEvents {
-                SourceHint(text: "Process events are off, so no new starts are recorded.", pane: .processes, store: store)
+                SourceHint(text: "Process events are off, so no new starts are recorded.", pane: .activity, store: store)
             }
             if model.churn.isEmpty, !model.loading {
                 Text("No process starts recorded in this range.").foregroundStyle(.secondary)
@@ -239,7 +239,7 @@ struct InsightsView: View {
                      summary: model.destinations.map { "\($0.newHostCount) new hosts · \($0.programs.count) programs" } ?? "Unavailable",
                      caption: destinationsCaption, isExpanded: $destinationsExpanded) {
             if !sources.connectionEvents {
-                SourceHint(text: "Connection events are off by default. Turn on Include connections to record them; they add about 0.1 to 1 MB of events per hour.", pane: .network, store: store)
+                SourceHint(text: "Connection events are off by default. Turn on Include connections to record them; they add about 0.1 to 1 MB of events per hour.", pane: .activity, store: store)
             }
             if let report = model.destinations {
                 if report.programs.isEmpty, !model.loading {
@@ -366,8 +366,7 @@ private struct SourceHint: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Button("Open \(pane.title) Settings") {
-                store.settingsViewModel.pane = pane
-                store.route = .settings
+                store.openSettings(pane)
             }
             .controlSize(.small)
         }

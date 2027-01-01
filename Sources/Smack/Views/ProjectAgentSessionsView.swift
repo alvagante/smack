@@ -77,7 +77,7 @@ struct ProjectAgentSessionsView: View {
             }
         }.padding(.top, 10)
         if !transcriptsOn {
-            note("Saved sessions: Off. Turn on Read session transcripts in Settings › AI Agents.")
+            note("Saved sessions: Off. Turn on Read session transcripts in AI agents › Settings.")
         } else if saved.results[root] == nil {
             note("Looking for this repository's saved sessions…")
         } else if items.isEmpty {

@@ -5,6 +5,8 @@ struct MonitorNavigationSection: Identifiable {
     let title: String
     let routes: [AppRoute]
     var category: RouteCategory? = nil
+    /// Summary and Settings stay in reach.
+    var isCollapsible: Bool { category != nil && category != .smack }
 }
 
 /// One navigation catalogue keeps the sidebar, page titles and detail-page selection in agreement.
@@ -18,6 +20,16 @@ enum MonitorNavigation {
                 }
             }, category: category)
         }.filter { !$0.routes.isEmpty }
+    }
+
+    /// The Pages a section lists: all of them, or only the current one while the section is collapsed, so the
+    /// sidebar always shows where you are.
+    static func visibleRoutes(_ section: MonitorNavigationSection, collapsed: [String], current: AppRoute?) -> [AppRoute] {
+        isCollapsed(section, in: collapsed) ? section.routes.filter { $0 == current } : section.routes
+    }
+
+    static func isCollapsed(_ section: MonitorNavigationSection, in collapsed: [String]) -> Bool {
+        section.isCollapsible && collapsed.contains(section.title)
     }
 }
 
@@ -73,6 +85,25 @@ enum RouteCategory: CaseIterable {
         guard self != .smack else { return .gray }
         return Color(hue: (hues.lowerBound + hues.upperBound) / 2, saturation: 0.72, brightness: 0.86)
     }
+
+    /// The category's hue for small heading text: dark enough to read on a light sidebar, light enough on a dark one.
+    var headingColor: Color {
+        guard self != .smack else { return .secondary }
+        let hue = (hues.lowerBound + hues.upperBound) / 2
+        let light: (red: CGFloat, green: CGFloat, blue: CGFloat) = switch self {
+        case .performance: (0.11, 0.38, 0.74)
+        case .health: (0.07, 0.45, 0.12)
+        case .activity: (0.61, 0.31, 0.09)
+        case .work: (0.47, 0.13, 0.86)
+        case .environment: (0.72, 0.11, 0.51)
+        case .smack: (0.4, 0.4, 0.4)
+        }
+        return Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(hue: hue, saturation: 0.45, brightness: 0.95, alpha: 1)
+                : NSColor(srgbRed: light.red, green: light.green, blue: light.blue, alpha: 1)
+        })
+    }
 }
 
 extension SummaryPage {
@@ -125,7 +156,7 @@ extension AppRoute {
         case .timeline: "Timeline"
         case .history: "Historical data"
         case .insights: "Insights"
-        case .settings: "Settings"
+        case .settings: "App settings"
         case .systemDetails: "System details"
         case .security: "Security"
         case .baseline: "Baselines"
@@ -207,8 +238,8 @@ struct MonitorSidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SidebarStyle.rowSpacing) {
                 ForEach(MonitorNavigation.sections(settings: settingsStore.settings, hasBattery: store.system?.battery?.isPresent == true)) { section in
-                    if !section.title.isEmpty { SidebarHeader(title: section.title, color: section.category?.color) }
-                    ForEach(section.routes, id: \.self) { route in
+                    if !section.title.isEmpty { header(section) }
+                    ForEach(MonitorNavigation.visibleRoutes(section, collapsed: collapsed, current: store.route.sidebarRoute), id: \.self) { route in
                         Button { store.route = route } label: {
                             HStack(spacing: SidebarStyle.iconSpacing) {
                                 ResourceIcon(systemImage: route.systemImage, color: route.tint, size: 22)
@@ -226,5 +257,37 @@ struct MonitorSidebar: View {
         .clipped()
         .background(MonitorStyle.sidebar)
         .accessibilityLabel("Pages")
+    }
+
+    private var collapsed: [String] { settingsStore.settings.panel.collapsedSidebarGroups }
+
+    @ViewBuilder private func header(_ section: MonitorNavigationSection) -> some View {
+        let title = SidebarHeader(title: section.title, color: section.category?.headingColor)
+        if section.isCollapsible {
+            let isCollapsed = MonitorNavigation.isCollapsed(section, in: collapsed)
+            Button {
+                settingsStore.update { settings in
+                    settings.panel.collapsedSidebarGroups.removeAll { $0 == section.title }
+                    if !isCollapsed { settings.panel.collapsedSidebarGroups.append(section.title) }
+                }
+            } label: {
+                HStack(alignment: .lastTextBaseline, spacing: 4) {
+                    title
+                    Spacer(minLength: 0)
+                    if isCollapsed { Text(section.routes.count.formatted()).font(.caption).foregroundStyle(.secondary) }
+                    Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                        .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 12)
+                }
+                .padding(.trailing, SidebarStyle.rowInset)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(isCollapsed ? "Show the \(section.title) pages" : "Collapse the \(section.title) pages")
+            .accessibilityLabel(section.title)
+            .accessibilityValue(isCollapsed ? "Collapsed, \(section.routes.count) pages" : "Expanded")
+        } else {
+            title
+        }
     }
 }

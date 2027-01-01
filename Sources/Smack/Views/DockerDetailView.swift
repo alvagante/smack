@@ -73,7 +73,7 @@ struct DockerDetailView: View {
             .frame(minWidth: 104, alignment: .leading)
         metric("Container memory", value: model.snapshot?.containerMemoryBytes.map(Formatting.bytes) ?? (model.liveStats ? "Unavailable" : "Off"), image: "memorychip")
             .frame(minWidth: 104, alignment: .leading)
-            .help(model.liveStats ? "" : "Live container statistics are off in Settings › Docker.")
+            .help(model.liveStats ? "" : "Live container statistics are off in Docker › Settings.")
     }
 
     var body: some View {

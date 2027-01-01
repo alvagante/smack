@@ -17,7 +17,7 @@ struct SavedSessionsView: View {
         Group {
             if !transcripts {
                 ContentUnavailableView("Session transcripts are off", systemImage: "eye.slash",
-                    description: Text("Turn on Read session transcripts in Settings › AI Agents to browse saved sessions."))
+                    description: Text("Turn on Read session transcripts in AI agents › Settings to browse saved sessions."))
             } else if let item = history.result.items.first(where: { $0.id == selected }) {
                 VStack(alignment: .leading, spacing: 0) {
                     Button { selected = nil } label: {
