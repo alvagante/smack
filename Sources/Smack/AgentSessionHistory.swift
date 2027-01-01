@@ -89,7 +89,8 @@ final class AgentSessionsModel: ObservableObject {
     private(set) var history = AgentSessionHistory()
     let updates = PanelUpdates()
     /// Explicit, because Combine keeps one publisher per object only for classes with `@Published` properties.
-    let objectWillChange = ObservableObjectPublisher()
+    /// `nonisolated(unsafe)`: the protocol asks for it outside the main actor; it is only sent from `updates`.
+    nonisolated(unsafe) let objectWillChange = ObservableObjectPublisher()
 
     init() {
         updates.announce = { [weak self] in self?.objectWillChange.send() }
