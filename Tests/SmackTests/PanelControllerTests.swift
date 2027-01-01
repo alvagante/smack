@@ -438,12 +438,16 @@ private func makeTestTempDir() throws -> URL {
             deferContentRelease: { release = $0 }
         )
         weak var content: NSViewController?
-        try autoreleasepool {
+        var shown = false
+        // No `#require` in this closure: it crashes the Swift 6.1 type checker.
+        autoreleasepool {
             controller.open()
-            content = try #require(controller.window.contentViewController)
+            content = controller.window.contentViewController
+            shown = content != nil
             controller.close()
-            try #require(release)()
+            release?()
         }
+        #expect(shown && release != nil)
         // AppKit lets go of a closed window's views on a later pass of the run loop.
         for _ in 0..<50 where content != nil {
             autoreleasepool { _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01)) }
