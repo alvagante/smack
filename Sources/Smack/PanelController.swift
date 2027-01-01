@@ -33,6 +33,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let deferContentRemoval: (@escaping @MainActor () -> Void) -> Void
     private let onScreen: (NSWindow) -> Bool
     private let deferContentRelease: (@escaping @MainActor () -> Void) -> Void
+    private let returnFreedMemory: @MainActor () -> Void
     /// Built by the first open and released a while after a close, so a Smack nobody looks at holds no interface.
     private var content: PanelContent?
     /// Counts closes, so a release scheduled by an earlier close leaves reopened content alone.
@@ -73,6 +74,7 @@ final class PanelController: NSObject, NSWindowDelegate {
     ///     close can come from a button inside that content.
     ///   - deferContentRelease: Frees the content once the window has stayed closed long enough that the user is
     ///     unlikely to return to the same place on a Page.
+    ///   - returnFreedMemory: Hands memory the released content used back to macOS.
     ///   - isOnScreen: Whether the Standard Window can be seen now, which decides whether Live Data runs.
     init(
         store: MonitorStore,
@@ -92,6 +94,10 @@ final class PanelController: NSObject, NSWindowDelegate {
         deferContentRelease: @escaping (@escaping @MainActor () -> Void) -> Void = { release in
             DispatchQueue.main.asyncAfter(deadline: .now() + 300) { MainActor.assumeIsolated { release() } }
         },
+        returnFreedMemory: @escaping @MainActor () -> Void = {
+            // AppKit lets go of the views on a later pass of the run loop; malloc keeps their pages until asked.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { _ = malloc_zone_pressure_relief(nil, 0) }
+        },
         isOnScreen: @escaping (NSWindow) -> Bool = {
             PanelController.isOnScreen(isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized, occlusion: $0.occlusionState)
         }
@@ -107,6 +113,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         self.deferFrameSave = deferFrameSave
         self.deferContentRemoval = deferContentRemoval
         self.deferContentRelease = deferContentRelease
+        self.returnFreedMemory = returnFreedMemory
         onScreen = isOnScreen
         windowStyle = store.settingsStore.settings.panel.windowStyle
         panel = Self.makeWindow(windowStyle)
@@ -228,6 +235,9 @@ final class PanelController: NSObject, NSWindowDelegate {
         detachContentIfClosed()
         guard panel.contentViewController == nil else { return }
         content = nil
+        store.releaseLiveData()
+        ApplicationIconCache.clear()
+        returnFreedMemory()
     }
 
     /// Swaps in a window of the new style, reopening it if the old one was showing.

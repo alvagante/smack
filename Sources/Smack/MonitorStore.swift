@@ -21,6 +21,8 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     var previousRoute: AppRoute? { navigation.previousRoute }
     var navigationFilters: ViewFilters { navigation.filters }
     private var liveMetrics = LiveMetrics()
+    /// Off once the closed Panel's content is freed, so background samples don't refill charts nobody sees.
+    private var recordsLiveMetrics = true
     var recentMetrics: LiveMetricHistory { liveMetrics.system }
     var recentCPU: [HistoricalPoint] { liveMetrics.cpuPoints }
     /// Recent samples per application and background-process ID, bounded by `LiveMetricHistory`'s capacity.
@@ -194,11 +196,20 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
         Task { await scheduler.setVisible(visible) }
         announceLiveData(visible)
         // Only a real transition counts: the launch-time hide must not overwrite the previous session's last look.
+        if visible { recordsLiveMetrics = true }
         guard visible != panelVisible else { return }
         panelVisible = visible
         panelVisibility.visible = visible
         environment.visibilityChanged()
         activityFeed.panelVisibilityChanged(visible) { [weak self] in self?.processes }
+    }
+
+    /// Drops what only an open Panel shows and can read again. The last samples stay, for the command line tool.
+    func releaseLiveData() {
+        guard !panelVisible else { return }
+        recordsLiveMetrics = false
+        liveMetrics = LiveMetrics()
+        baselines.rows = []
     }
 
     /// Holds back view updates from background samples while the Panel is out of sight.
@@ -251,7 +262,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
     }
 
     func receive(_ sample: SystemSample) {
-        liveMetrics.receive(sample, processes: processes)
+        if recordsLiveMetrics { liveMetrics.receive(sample, processes: processes) }
         system = sample
         let addresses = Dictionary(sample.interfaces.map { ($0.name, $0.addresses) }, uniquingKeysWith: { first, _ in first })
         if addresses != hostIdentityKey {
@@ -262,7 +273,7 @@ final class MonitorStore: ObservableObject, EnvironmentContext {
 
     func receive(_ snapshot: ProcessSnapshot) {
         guard processes.map({ snapshot.timestamp > $0.timestamp }) ?? true else { return }
-        liveMetrics.receive(snapshot)
+        if recordsLiveMetrics { liveMetrics.receive(snapshot) }
         processes = snapshot
         environment.receive(snapshot)
         var liveIDs = Set<String>()
